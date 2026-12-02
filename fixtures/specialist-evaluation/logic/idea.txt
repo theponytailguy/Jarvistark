@@ -1,0 +1,1 @@
+Reserve inventory with a nonempty string key and a positive integer quantity. Failed calls preserve stock and reservation history. Repeating a key and quantity returns the first receipt without another debit. Reusing a key with a different quantity fails without mutation. Successful calls mutate inventory and return a detached receipt.

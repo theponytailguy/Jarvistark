@@ -33,11 +33,12 @@ export interface PromptHost {
 export interface PromptOptions extends PromptHost {
 	kind?: PromptKind;
 	sizeBudget?: number;
+	completion?: "verifier";
 }
 
 export interface CompiledPrompt {
 	schemaVersion: 1;
-	kind: PromptKind | "project";
+	kind: PromptKind | "project" | "analysis";
 	taskId?: string;
 	taskRevision?: number;
 	contextHash: string;

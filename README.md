@@ -4,6 +4,24 @@ Jarvistark is an extension for coding agents. Install it in Claude Code, Cursor,
 
 The host agent provides the model and coding tools. Jarvistark provides portable skills and a local deterministic engine. Project history lives in `.jarvistark/ledger/events.ndjson` so work can resume across sessions and supported hosts.
 
+## Agents and skills
+
+The main conversation coordinates seven agent roles and twelve skills.
+
+| Agent | Responsibilities |
+| --- | --- |
+| `jarvistark-planner` | Requirements, environment, architecture, tasks and prompt preparation |
+| `jarvistark-builder` | Approved implementation, repair, setup and requested delivery |
+| `jarvistark-verifier` | Independent inspection, acceptance checks and verified completion |
+| `jarvistark-prompt-enhancer` | Clarify prompts, preserve intent and define verifiable outcomes |
+| `jarvistark-architect` | Design boundaries, data contracts, interfaces and recovery |
+| `jarvistark-logic-improver` | Reproduce and correct approved algorithm and business-rule defects |
+| `jarvistark-reasoner` | Evaluate evidence, conflicting constraints and competing explanations |
+
+The entry skill routes work through eleven workflow skills covering intake, environment, architecture, task planning, prompt compilation, prompt enhancement, logic improvement, reasoning, implementation, verification and delivery. Specialists return concrete artifacts, evidence and unresolved decisions. Source-writing workers return before the verifier inspects and reruns checks. Task attempts and runner evidence remain in the same journal. See the [coordination protocol](apps/plugin/skills/jarvistark/references/coordination.md).
+
+The [specialist evaluation record](docs/specialist-evaluation.md) describes tested behavior, reusable cases and current limits. Agent capability depends on the host's model and available tools.
+
 ## Build the integrations
 
 Requires Node.js 22 or later and the pinned pnpm version.
@@ -46,7 +64,7 @@ Install project skills, the rule and a self-contained runtime into the app repos
 node "/absolute/path/to/Jarvistark/dist/jarvistark/bin/jarvistark.mjs" --workspace "/absolute/path/to/app" install cursor
 ```
 
-Open or reload that project in Cursor and invoke `/jarvistark`, or ask the agent to use Jarvistark. The installer adds `.cursor/skills/jarvistark*`, `.cursor/rules/jarvistark.mdc` and `.jarvistark-tools/`. Identical installs can be repeated. Conflicting local integration files require resolution before installation.
+Open or reload that project in Cursor and invoke `/jarvistark`, or ask the agent to use Jarvistark. The installer adds `.cursor/skills/jarvistark*`, `.cursor/agents/jarvistark-*.md`, `.cursor/rules/jarvistark.mdc` and `.jarvistark-tools/`. Identical installs can be repeated. Conflicting local integration files require resolution before installation.
 
 ## Codex and other coding agents
 
@@ -55,7 +73,7 @@ codex plugin marketplace add "/absolute/path/to/Jarvistark/dist/jarvistark-codex
 codex plugin add jarvistark@jarvistark-local
 ```
 
-Use `$jarvistark:jarvistark` in a new Codex session. For hosts that discover project `.agents/skills`, install the portable skills with the same runtime and `install generic`.
+Use `$jarvistark:jarvistark` in a new Codex session. The plugin contains portable role prompts for host delegation. To register project-scoped Codex agents and skills, use `install codex` with the portable engine. It writes `.codex/agents/*.toml` and `.agents/skills/`. For other hosts that discover project `.agents/skills`, use `install generic`.
 
 ```sh
 node "/absolute/path/to/Jarvistark/dist/jarvistark/bin/jarvistark.mjs" --workspace "/absolute/path/to/app" install generic
@@ -68,12 +86,14 @@ Host discovery and approval controls vary. The [installation guide](apps/plugin/
 1. Describe the idea and answer the interview questions in the conversation.
 2. Review proposed requirements and scope. The engine preserves your original input and records accepted claims.
 3. Review architecture and implementation tasks, including their acceptance commands.
-4. Ask the agent to build. It pulls the next eligible task, implements it and records actual check evidence.
+4. Ask the coordinator to build. It sends the next eligible task to a builder, then a fresh verifier inspects behavior and records acceptance evidence and completion.
 5. Resume, repair or revise the plan through the same skills and journal.
 
 Native chat review uses `review --format json` to pin the displayed content to its ledger head. After the person's explicit decision, the host runs `record-review decision.json` through its permission controls. These decisions are labeled `host-attested`. The engine verifies the head and proposal state. The host enforces human authorization. Interactive terminal and optional local browser review are also supported.
 
-Workflow skills cover intake, environment inspection, architecture, task planning, prompts and implementation. See [the guided workflow](docs/guided-workflow.md), [executable plans](docs/executable-plans.md) and [architecture](docs/architecture.md).
+Use `agents` to inspect the catalog and `handoff TASK_ID --agent builder` or `--agent verifier` for a versioned worker packet. Planning handoffs use `handoff --agent planner`. The host provides worker lifecycle and permission controls. Hosts without worker support can run the skills sequentially and report the verification context used. See [the guided workflow](docs/guided-workflow.md), [executable plans](docs/executable-plans.md) and [architecture](docs/architecture.md).
+
+For focused analysis, use `handoff [TASK_ID] --agent prompt-enhancer`, `--agent architect` or `--agent reasoner`, with `--brief FILE` for the assignment. These specialists can inspect draft or blocked plans and preserve proposal states. Their packets report whole-plan readiness separately as `executionReady`. Use `handoff TASK_ID --agent logic-improver` for an approved code correction, followed by independent verification. Skills can also analyze supplied prompts, designs or code without initializing a project.
 
 ## Development checks
 

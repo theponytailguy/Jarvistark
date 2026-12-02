@@ -1,0 +1,4 @@
+interface:
+  display_name: "Jarvistark Reasoning"
+  short_description: "Resolve difficult decisions through evidence and checks."
+  default_prompt: "Use $jarvistark-reasoning to analyze this problem, identify uncertainties, and recommend a testable next action."

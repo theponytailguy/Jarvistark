@@ -1,0 +1,4 @@
+interface:
+  display_name: "Jarvistark Delivery"
+  short_description: "Prepare and verify approved previews and deployments."
+  default_prompt: "Use $jarvistark-delivery to prepare the approved runtime target and verify the delivered application."

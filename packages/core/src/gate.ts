@@ -1090,6 +1090,18 @@ export class JarvistarkGate {
 		return { valid: findings.every((finding) => finding.severity !== "error"), findings };
 	}
 
+	getTaskContext(id: string) {
+		const task = this.getTasks().find((entry) => entry.id === id);
+		if (!task) throw new Error(`Missing task ${id}`);
+		const claims = this.taskClaims(task);
+		const ids = new Set(claims.map((claim) => claim.id));
+		return {
+			task,
+			claims: clone(claims),
+			links: clone(this.data.links.filter((link) => ids.has(link.from) || ids.has(link.to))),
+		};
+	}
+
 	getClaims(): Claim[] {
 		return clone(this.data.claims);
 	}

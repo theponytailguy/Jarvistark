@@ -28,7 +28,7 @@ Start a Claude Code session in the app repository and run the entry skill.
 /jarvistark:jarvistark Help me plan a community seed library.
 \`\`\`
 
-The host agent interviews you, prepares claims and task proposals, and uses the bundled CLI to preserve the reviewed specification and check evidence in the app repository. Review decisions through the host workflow or interactive terminal. A local browser review is also available when requested.
+The main conversation coordinates seven agents, including specialists for prompt enhancement, architecture, logic improvement and reasoning alongside the planner, builder and independent verifier. Twelve skills cover the entry workflow and its planning, analysis, implementation, verification and delivery stages. The bundled CLI preserves reviewed intent, versioned handoffs and check evidence in the app repository. Review decisions through the host workflow or interactive terminal. A local browser review is also available when requested.
 
 For a direct local load during development, use \`claude --plugin-dir "/absolute/path/to/jarvistark-claude/plugins/jarvistark"\`.
 
@@ -56,6 +56,7 @@ try {
 			join(plugin, ".claude-plugin/plugin.json"),
 		),
 		cp(join(pluginSource, "skills"), join(plugin, "skills"), { recursive: true }),
+		cp(join(pluginSource, "agents"), join(plugin, "agents"), { recursive: true }),
 		cp(join(pluginSource, "hooks"), join(plugin, "hooks"), { recursive: true }),
 		cp(join(repo, "profiles"), join(plugin, "profiles"), { recursive: true }),
 		copyFile(

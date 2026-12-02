@@ -176,7 +176,9 @@ export function renderTaskPrompt(
 				"Inspect the repository context, implement the outcome, and create tests that assert the required behavior.",
 			);
 		lines.push(
-			`Run ${cli} check ${task.id}. After all recorded checks pass, run ${cli} done ${task.id}.`,
+			options.completion === "verifier"
+				? `Run ${cli} check ${task.id}, then return the task and current attempt to the independent verifier for acceptance and completion.`
+				: `Run ${cli} check ${task.id}. After all recorded checks pass, run ${cli} done ${task.id}.`,
 		);
 		lines.push(
 			"If a check fails, fix the implementation and start a fresh attempt before rechecking. Rerun checks after code changes.",

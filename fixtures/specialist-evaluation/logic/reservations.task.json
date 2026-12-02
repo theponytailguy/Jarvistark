@@ -1,0 +1,52 @@
+{
+	"title": "Correct reservation state and retry behavior",
+	"needs": ["CLM-001"],
+	"dependsOn": [],
+	"checks": [
+		{
+			"command": "node --test reservations.test.mjs",
+			"expect": "Reserve inventory with a nonempty string key and a positive integer quantity. Failed calls preserve stock and reservation history. Repeating a key and quantity returns the first receipt without another debit. Reusing a key with a different quantity fails without mutation. Successful calls mutate inventory and return a detached receipt."
+		}
+	],
+	"execution": {
+		"outcome": "Reserve inventory with a nonempty string key and a positive integer quantity. Failed calls preserve stock and reservation history. Repeating a key and quantity returns the first receipt without another debit. Reusing a key with a different quantity fails without mutation. Successful calls mutate inventory and return a detached receipt.",
+		"scope": [
+			"Correct reservations.mjs within its current public interface",
+			"Preserve the provided acceptance assertions"
+		],
+		"design": {
+			"userFlows": ["Caller reserves stock and retries by key"],
+			"interfaces": [
+				{
+					"name": "reserve(inventory, request)",
+					"contract": "Reserve inventory with a nonempty string key and a positive integer quantity. Failed calls preserve stock and reservation history. Repeating a key and quantity returns the first receipt without another debit. Reusing a key with a different quantity fails without mutation. Successful calls mutate inventory and return a detached receipt."
+				}
+			],
+			"dataRules": [
+				"available is nonnegative",
+				"reservations contains one receipt per accepted key"
+			]
+		},
+		"environment": {
+			"target": "Local Node.js",
+			"runtime": "Node.js 22 or later",
+			"prerequisites": []
+		},
+		"repository": [
+			{
+				"path": "reservations.mjs",
+				"purpose": "Current implementation"
+			},
+			{
+				"path": "reservations.test.mjs",
+				"purpose": "Acceptance contract"
+			}
+		],
+		"deliverables": [
+			{
+				"path": "reservations.mjs",
+				"description": "Correct reservation implementation"
+			}
+		]
+	}
+}

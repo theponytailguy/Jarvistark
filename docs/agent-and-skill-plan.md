@@ -1,4 +1,8 @@
-# Proposed Jarvistark agent and skill plan
+# Jarvistark agent and skill plan
+
+Implementation update on 2026-12-02. Seven role definitions, twelve skills including the entry skill, versioned CLI handoffs and host-specific project registration are implemented. The coordinator dispatches focused specialists and implementation/verifier assignments through the host's subagent tools. Source-bound evidence and a complete real-founder app trial remain pending. The original proposal below preserves the broader direction and follow-on work. [Current coordination protocol](../apps/plugin/skills/jarvistark/references/coordination.md)
+
+The current catalog adds four specialists to the initial planner, builder and verifier. Prompt enhancement preserves intent while turning ambiguous requests into executable drafts with source mappings. Architecture defines contracts, ownership, invariants and failure recovery. Logic improvement reproduces and corrects approved code defects before independent verification. Reasoning tests constraints and competing explanations with evidence and counterexamples. Three new skills support prompt enhancement, logic improvement and reasoning, while the architect uses the expanded architecture skill. Analysis handoffs can inspect draft context and accept a focused brief. Code changes retain task approval and check requirements.
 
 Proposed for review on 2026-11-17. This plan translates the product direction into an initial agent roster, skill catalog, user workflow, and implementation sequence.
 
@@ -90,4 +94,4 @@ Use the Community Seed Library as the first complete app exercise. Start with a 
 
 Also test a simple public website with an idea requiring pages, content, navigation, responsive behavior, and delivery. That exercise checks that the same system adapts its plan to the product. Expand the execution support matrix through additional project fixtures and host adapters. Keep unsupported capabilities visible and preserve the user's requested scope when planning them.
 
-Slices 1 and 2 are implemented. The plugin now compiles the executable plan, opens a workspace-backed human review, and hands a versioned build request to the active Codex session. The next slice connects building, independent verification and recovery. See the [executable plan workflow](executable-plans.md).
+The executable plan, review paths, seven agent profiles and twelve skills are implemented. Host-managed workers use versioned specialist, implementation and verifier handoffs, with repair and resume based on the recorded task attempts. The delivery skill coordinates approved target work through available host tools. Source-bound evidence, additional target integrations and complete real-user app trials remain follow-on work. See the [executable plan workflow](executable-plans.md).

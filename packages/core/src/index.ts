@@ -11,5 +11,6 @@ export * from "./graph/index.js";
 export * from "./context/index.js";
 export * from "./render/index.js";
 export * from "./profiles/index.js";
+export * from "./agents/index.js";
 export * from "./gate.js";
 export * from "./workspace.js";

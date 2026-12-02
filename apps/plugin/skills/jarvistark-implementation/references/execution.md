@@ -7,7 +7,8 @@ jarvistark --workspace "/absolute/path/to/app" next
 jarvistark --workspace "/absolute/path/to/app" start TSK-001
 # Implement the task and its acceptance tests in the app workspace.
 jarvistark --workspace "/absolute/path/to/app" check TSK-001
-jarvistark --workspace "/absolute/path/to/app" done TSK-001
+# Return to the coordinator for a fresh verifier handoff.
+# The verifier reruns check and records done after acceptance.
 # Refresh an existing docs/plan export from the app root before validation.
 jarvistark --workspace "/absolute/path/to/app" validate
 jarvistark --workspace "/absolute/path/to/app" next

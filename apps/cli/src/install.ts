@@ -13,8 +13,9 @@ import {
 } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { getAgentCatalog } from "@jarvistark/core";
 
-export type IntegrationHost = "cursor" | "generic";
+export type IntegrationHost = "cursor" | "codex" | "generic";
 type Files = Map<string, Buffer>;
 type InstallUnit = { path: string; files: Files; directory: boolean };
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
@@ -124,8 +125,8 @@ export async function installIntegration(
 	host: IntegrationHost,
 	runtimeRoot?: string,
 ) {
-	if (!["cursor", "generic"].includes(host))
-		throw new Error("Choose cursor or generic for the integration host.");
+	if (!["cursor", "codex", "generic"].includes(host))
+		throw new Error("Choose cursor, codex or generic for the integration host.");
 	const root = await realpath(resolve(workspace));
 	const source = await bundleRoot(runtimeRoot);
 	const runtime: Files = new Map();
@@ -151,6 +152,35 @@ export async function installIntegration(
 		);
 	const skillRoot = host === "cursor" ? ".cursor/skills" : ".agents/skills";
 	const units: InstallUnit[] = [{ path: ".jarvistark-tools", files: runtime, directory: true }];
+	if (await exists(join(source, "agents"))) {
+		const definitions = await readTree(join(source, "agents"));
+		for (const [file, content] of definitions) {
+			runtime.set(join("agents", file), content);
+			if (host === "generic") continue;
+			const agent = getAgentCatalog().find((entry) => `${entry.name}.md` === file);
+			if (!agent) throw new Error(`Unexpected agent definition: ${file}`);
+			const match = content.toString("utf8").match(/^---\r?\n[\s\S]*?\r?\n---\r?\n([\s\S]+)$/);
+			if (!match) throw new Error(`Expected agent frontmatter and instructions: ${file}`);
+			const body = match[1];
+			const text =
+				host === "codex"
+					? [
+							`name = ${JSON.stringify(agent.name)}`,
+							`description = ${JSON.stringify(agent.description)}`,
+							`developer_instructions = ${JSON.stringify(body.replaceAll("../skills/", "../../.agents/skills/"))}`,
+							"",
+						].join("\n")
+					: `---\nname: ${agent.name}\ndescription: ${JSON.stringify(agent.description)}\nmodel: inherit\n---\n${body}`;
+			units.push({
+				path: join(
+					host === "codex" ? ".codex/agents" : ".cursor/agents",
+					`${agent.name}.${host === "codex" ? "toml" : "md"}`,
+				),
+				directory: false,
+				files: new Map([["", Buffer.from(text)]]),
+			});
+		}
+	}
 	for (const name of (await readdir(join(source, "skills"))).sort()) {
 		if (!/^jarvistark(?:-[a-z0-9-]+)?$/.test(name))
 			throw new Error(`Unexpected skill in Jarvistark bundle: ${name}`);

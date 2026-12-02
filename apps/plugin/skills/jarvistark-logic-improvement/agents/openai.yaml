@@ -1,0 +1,4 @@
+interface:
+  display_name: "Jarvistark Logic Improvement"
+  short_description: "Improve algorithms and invariants with checked evidence."
+  default_prompt: "Use $jarvistark-logic-improvement to diagnose and improve the approved task logic, then hand it to verification."

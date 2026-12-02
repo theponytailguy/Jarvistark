@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { JarvistarkGate, PromptKind } from "@jarvistark/core";
+import { JarvistarkGate, PromptKind, createAgentHandoff, getAgentCatalog } from "@jarvistark/core";
 import { prepareReview, recordHostDecision } from "./decisions.js";
 import { exportPlanDocuments, validatePlanDocuments } from "./documents.js";
 import { installIntegration } from "./install.js";
@@ -17,7 +17,11 @@ export interface CliIO {
 
 const help = `Jarvistark — approved intent to verified implementation
 Usage: jarvistark [--workspace DIR] COMMAND [arguments]
-  install cursor|generic         Install project skills and bundled runtime
+  install cursor|codex|generic   Install project skills, agents and bundled runtime
+  agents                        Show agent roles and their workflow skills
+  handoff [TASK_ID] --agent ROLE Produce current context for a cataloged agent
+                                --brief FILE supplies a focused assignment
+                                --mode delivery prepares builder delivery work
   init IDEA_FILE [--profile JSON_FILE] Record immutable input and optional profile
   scope JSON_FILE --by NAME      Review explicit profile capability answers
   clarify JSON_FILE              Record {sessionId, question}
@@ -72,6 +76,8 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 	const format = option("--format");
 	const profilePath = option("--profile");
 	const output = option("--output");
+	const agentRole = option("--agent");
+	const briefPath = option("--brief");
 	const buildIndex = args.indexOf("--build");
 	const offerBuild = buildIndex >= 0;
 	if (offerBuild) args.splice(buildIndex, 1);
@@ -82,7 +88,10 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 	}
 	if (rest.some((a) => a.startsWith("--"))) throw new Error("Unknown option");
 	if (offerBuild && command !== "review") throw new Error("--build applies to review");
-	if (mode && command !== "prompt") throw new Error("--mode applies to prompt");
+	if (mode && !["prompt", "handoff"].includes(command))
+		throw new Error("--mode applies to prompt or handoff");
+	if (agentRole && command !== "handoff") throw new Error("--agent applies to handoff");
+	if (briefPath && command !== "handoff") throw new Error("--brief applies to handoff");
 	if (format && !["prompt", "review"].includes(command))
 		throw new Error("--format applies to prompt or review");
 	if (format && !["text", "json"].includes(format)) throw new Error("Use --format text or json");
@@ -92,10 +101,15 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 		if (rest.length !== count) throw new Error(`${command} expects ${count} argument(s)`);
 	};
 	const json = async (path: string) => JSON.parse(await readFile(resolve(path), "utf8"));
+	if (command === "agents") {
+		arity(0);
+		io.write({ schemaVersion: 1, agents: getAgentCatalog() });
+		return 0;
+	}
 	if (command === "install") {
 		arity(1);
-		if (rest[0] !== "cursor" && rest[0] !== "generic")
-			throw new Error("Use install cursor or install generic");
+		if (rest[0] !== "cursor" && rest[0] !== "codex" && rest[0] !== "generic")
+			throw new Error("Use install cursor, install codex or install generic");
 		io.write(await installIntegration(workspace, rest[0]));
 		return 0;
 	}
@@ -106,6 +120,18 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 		commandPrefix: commandPrefix(io.invocation ?? ["jarvistark"], workspace),
 	};
 	switch (command) {
+		case "handoff":
+			if (!agentRole)
+				throw new Error("handoff requires --agent ROLE; use agents to inspect available roles");
+			if (rest.length > 1) throw new Error("handoff accepts at most one task ID");
+			io.write(
+				createAgentHandoff(gate, agentRole, rest[0], {
+					...host,
+					kind: mode ? PromptKind.parse(mode) : undefined,
+					brief: briefPath ? await readFile(resolve(briefPath), "utf8") : undefined,
+				}),
+			);
+			break;
 		case "init":
 			arity(1);
 			io.write(

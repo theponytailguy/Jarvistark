@@ -1,0 +1,4 @@
+interface:
+  display_name: "Jarvistark Prompt Enhancement"
+  short_description: "Clarify prompts while preserving intent and constraints."
+  default_prompt: "Use $jarvistark-prompt-enhancement to turn my rough request into a precise, source-linked task prompt."

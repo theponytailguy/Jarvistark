@@ -1,0 +1,1 @@
+Observed repository facts supplied for this exercise: Node.js 22, plain JavaScript ESM, node:test, no application framework, a JSON store module already supports atomic whole-file save. No other services are configured.

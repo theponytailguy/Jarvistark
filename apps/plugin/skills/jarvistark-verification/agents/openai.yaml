@@ -1,0 +1,4 @@
+interface:
+  display_name: "Jarvistark Verification"
+  short_description: "Independently verify approved work and check evidence."
+  default_prompt: "Use $jarvistark-verification to verify the current task against its reviewed requirements and recorded checks."

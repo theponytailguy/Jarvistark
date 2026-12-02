@@ -1,6 +1,6 @@
 # Install Jarvistark in your coding agent
 
-Jarvistark runs inside the agent's conversation with the host's model and tools. The bundled engine manages reviewed claims, tasks and check evidence locally. Each distribution includes its runtime dependencies, seven skills and versioned profiles. Node.js 22 or later must be available to the agent's shell.
+Jarvistark runs inside the agent's conversation with the host's model and tools. The bundled engine manages reviewed claims, tasks and check evidence locally. Each distribution includes its runtime dependencies, seven agent role definitions, twelve skills and versioned profiles. Node.js 22 or later must be available to the agent's shell.
 
 ## Claude Code
 
@@ -13,7 +13,7 @@ claude plugin install jarvistark@jarvistark-local
 
 Start a new session in the app workspace and use `/jarvistark:jarvistark`. Local development can use `claude --plugin-dir "/absolute/path/to/Jarvistark/dist/jarvistark"`.
 
-The Claude plugin ships a `PreToolUse` hook that requests permission for `record-review`. Hook failures block on Claude Code 2.1.295 or later. Keep this approval command outside automatic allow rules and review the exact decision shown in the conversation.
+The Claude plugin registers its seven roles from `agents/`, including specialists for prompt enhancement, architecture, logic improvement and reasoning. The main conversation coordinates their assignments. It also ships a `PreToolUse` hook that requests permission for `record-review`. Hook failures block on Claude Code 2.1.295 or later. Keep this approval command outside automatic allow rules and review the exact decision shown in the conversation.
 
 ## Cursor
 
@@ -23,7 +23,7 @@ Run the portable engine's project installer.
 node "/absolute/path/to/Jarvistark/dist/jarvistark/bin/jarvistark.mjs" --workspace "/absolute/path/to/app" install cursor
 ```
 
-This adds `.cursor/skills/jarvistark*`, `.cursor/rules/jarvistark.mdc` and the bundled engine under `.jarvistark-tools/`. Reload the project and use `/jarvistark`, or ask Cursor to use the Jarvistark workflow. Resolve runtime and app paths before passing work between skills. The installer preserves unrelated files and accepts identical retries. It rejects divergent integration files and symlink targets.
+This adds `.cursor/skills/jarvistark*`, `.cursor/agents/jarvistark-*.md`, `.cursor/rules/jarvistark.mdc` and the bundled engine under `.jarvistark-tools/`. Reload the project and use `/jarvistark`, or ask Cursor to use the Jarvistark workflow. Resolve runtime and app paths before passing work between skills. The installer preserves unrelated files and accepts identical retries. It rejects divergent integration files and symlink targets.
 
 ## Codex
 
@@ -34,9 +34,11 @@ codex plugin add jarvistark@jarvistark-local
 
 Open a new session in the app and select Jarvistark in the skill picker, or use `$jarvistark:jarvistark` in plain text.
 
+The plugin bundles role prompts for delegation through the host's worker tool. To register native project agents, run the portable engine with `--workspace APP_DIR install codex`. The installer writes `.codex/agents/jarvistark-*.toml`, project skills under `.agents/skills/` and the self-contained runtime. Agent model settings inherit from the host.
+
 ## Other Agent Skills hosts
 
-Use the portable runtime with `install generic` to register the skills under `.agents/skills` and copy the engine into `.jarvistark-tools`. Consult the host's skill discovery documentation. All seven skills use the same engine protocol and app journal.
+Use the portable runtime with `install generic` to register the skills under `.agents/skills` and copy the engine and portable role prompts into `.jarvistark-tools`. Consult the host's skill discovery documentation. All twelve skills use the same engine protocol and app journal.
 
 ## Native review and execution
 
@@ -44,6 +46,10 @@ The entry skill interviews you in the agent conversation and prepares requiremen
 
 After your explicit approval, the host invokes `record-review decision.json` through its permission controls. The engine rejects stale decisions and labels accepted events `host-attested`. This is a host report of your decision. Authentication and user-interaction enforcement belong to that host. Keep the decision command outside blanket shell auto-approval. Use interactive terminal review where a host cannot enforce this boundary. Optional local `review` and `review --build` open a human-operated browser surface.
 
-When you request implementation, the host pulls `next`, starts the approved task, implements it, runs `check` and records `done` once the required evidence passes. Failed checks remain in history for repair. Requirement changes create proposals and require a fresh review.
+When you request implementation, the coordinator pulls `next` and compiles `handoff TASK_ID --agent builder`. The builder implements the approved task and runs development checks. After it returns, a fresh verifier receives `handoff TASK_ID --agent verifier`, inspects behavior, reruns `check` and records `done` after acceptance. Failures return to the builder for repair. Requirement changes create proposals and require a fresh review. Approved preview or launch work uses the delivery skill.
+
+`agents` lists the role and skill catalog. `handoff --agent planner` prepares planning context, and `handoff TASK_ID --agent builder --mode delivery` prepares a delivery assignment. Packets contain current revision, fingerprint, ledger head and attempt information. The host launches and resumes workers. [Coordination protocol](skills/jarvistark/references/coordination.md)
+
+Prompt enhancement, architecture and reasoning use `handoff [TASK_ID] --agent prompt-enhancer|architect|reasoner --brief FILE`. Select one role per command. Analysis accepts draft context and returns reviewable recommendations. It reports `executionReady` independently of analysis-prompt completeness. Logic improvement uses `handoff TASK_ID --agent logic-improver` for approved implementation and returns to the verifier. Each specialist skill also supports standalone analysis of supplied material.
 
 The standalone Vite prototype supports development and demonstrations. The installed integrations operate directly through the host's chat and local CLI.

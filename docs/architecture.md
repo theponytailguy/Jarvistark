@@ -20,6 +20,7 @@ The host agent interprets free text and prepares proposals. Code handles validat
 | `packages/core` | Schemas, gate, graph traversal, profile assessment, evidence and pure renderers |
 | `apps/cli` | Filesystem transactions, terminal review, loopback browser review and command execution |
 | `apps/plugin` | Host-agent interview, planning and implementation skills |
+| `apps/plugin/agents` | Seven worker definitions for planning, building, verification and specialist analysis |
 | `apps/plugin/.claude-plugin` | Claude Code plugin metadata |
 | `apps/plugin/hooks` | Claude Code human-permission request for recorded review decisions |
 | `profiles` | Versioned JSON scope questions and support boundaries |
@@ -38,10 +39,12 @@ Profile definitions are copied into the intake snapshot and hashed by the intake
 
 Task prompts are generated on demand with `prompt TASK_ID` and can be redirected to a file for an offline handoff. The compiler includes linked approved claims, reviewed execution context, prerequisite outputs and checks within a size budget. Oversized context requires splitting the task.
 
+The pure agent catalog assigns each role a skill, work mode, task scope and output contract. Analysis handoffs for prompt enhancement, architecture and reasoning preserve draft claim states and can be compiled before execution is ready. An optional brief is hashed independently and included verbatim as assignment context. Task analysis reuses the gate's claim traversal. Implementation handoffs for the builder and logic improver still require approved, complete execution context and return completion to the independent verifier. Packets record both prompt completeness and whole-plan execution readiness.
+
 ## Trust and verification
 
 Hash chaining detects inconsistent edits. Authenticating a person or detecting a fully rewritten or rolled-back valid journal requires a trusted authority outside that journal, such as reviewed version-control history. Local browser review provides same-origin request protection and a human review interface. Host permissions govern whether an agent may operate that interface or invoke approval capabilities.
 
 Runner evidence records command, output, exit code, executor, time and attempt context. Commands enforce their behavioral expectations through their exit status. Free-text expectations describe what reviewers should require from those commands. Evidence is bound to specification context and task attempts. Source-file fingerprinting and execution isolation remain future work, so checks must be rerun after implementation changes.
 
-The guided loop is implemented. Autonomous task orchestration, external model adapters, MCP and editor shells remain future consumers of the same core. The example journeys verify engine behavior. Measuring whether founders finish working applications requires trials with real users.
+The guided loop supports seven host-managed roles and twelve skills, including prompt enhancement, architecture, logic improvement and reasoning specialists. The CLI supplies versioned handoffs, and the coordinator routes focused assignments and runs implementation and independent verification in sequence. Each role defines required artifacts and evidence. The host supplies the model, process lifecycle and context isolation. External model adapters, MCP and additional editor shells remain future consumers. The example journeys verify engine behavior. Measuring whether founders finish working applications requires trials with real users.
