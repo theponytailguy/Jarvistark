@@ -21,8 +21,21 @@ export class LocalRunner implements RunnerPort {
 			let output = "";
 			let bytes = 0;
 			let stopped: string | undefined;
+			let finished = false;
+			const finish = (code: number | null, signal?: NodeJS.Signals | null) => {
+				if (finished) return;
+				finished = true;
+				clearTimeout(timer);
+				if (stopped) output += `\n${stopped}\n`;
+				else if (signal) output += `\nTerminated by ${signal}\n`;
+				resolve({
+					exitCode: stopped || signal ? 1 : (code ?? 1),
+					output,
+					executedBy: "jarvistark:local-runner",
+				});
+			};
 			const stop = (reason: string) => {
-				if (stopped) return;
+				if (finished) return;
 				stopped = reason;
 				try {
 					if (process.platform !== "win32" && child.pid) process.kill(-child.pid, "SIGKILL");
@@ -30,6 +43,10 @@ export class LocalRunner implements RunnerPort {
 				} catch {
 					/* Process may already have exited. */
 				}
+				// Detached descendants can keep these pipes open after the shell exits.
+				child.stdout.destroy();
+				child.stderr.destroy();
+				finish(1);
 			};
 			const capture = (chunk: Buffer) => {
 				bytes += chunk.length;
@@ -42,19 +59,8 @@ export class LocalRunner implements RunnerPort {
 			child.stdout.on("data", capture);
 			child.stderr.on("data", capture);
 			const timer = setTimeout(() => stop("Check timed out"), this.timeoutMs);
-			child.on("error", (error) => {
-				stopped = `Runner error: ${error.message}`;
-			});
-			child.on("close", (code, signal) => {
-				clearTimeout(timer);
-				if (stopped) output += `\n${stopped}\n`;
-				else if (signal) output += `\nTerminated by ${signal}\n`;
-				resolve({
-					exitCode: stopped || signal ? 1 : (code ?? 1),
-					output,
-					executedBy: "jarvistark:local-runner",
-				});
-			});
+			child.once("error", (error) => stop(`Runner error: ${error.message}`));
+			child.once("close", finish);
 		});
 	}
 }

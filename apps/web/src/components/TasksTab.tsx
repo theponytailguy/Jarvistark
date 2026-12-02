@@ -105,7 +105,8 @@ export const TasksTab: React.FC<TasksTabProps> = ({
 					<Terminal className="w-10 h-10 text-slate-600 mx-auto mb-3" />
 					<h3 className="text-base font-semibold text-slate-300">No tasks in this category</h3>
 					<p className="text-xs text-slate-500 mt-1">
-						Approve proposed claims to synthesize and unlock tasks.
+						Use the Jarvistark plugin to propose tasks and acceptance checks for your reviewed
+						requirements.
 					</p>
 				</div>
 			) : (

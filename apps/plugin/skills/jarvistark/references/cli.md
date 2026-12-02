@@ -1,25 +1,54 @@
-# Run the Jarvistark CLI
+# Run Jarvistark in the coding agent
 
-Use the absolute `SKILL.md` path provided by Codex for the active Jarvistark skill. The plugin root is two directories above the skill’s own directory (`<plugin-root>/skills/<skill-name>/`). The installed CLI is `bin/jarvistark.mjs` under that root. This works for the entry skill and each workflow skill.
+Use Node 22 or later. Resolve the CLI before starting the workflow and pass its verified absolute invocation to the other Jarvistark skills.
 
-Use Node 22 or later and verify the executable with `node "/absolute/path/to/plugin/bin/jarvistark.mjs" --help`. Run workspace commands with the absolute path to the app:
+## Resolve the runtime
+
+Use the invocation supplied by the caller when available. Otherwise locate the runtime for this installation.
+
+- A project installation for Cursor or another coding agent keeps the runtime at `<app-workspace>/.jarvistark-tools/bin/jarvistark.mjs` and its profiles at `<app-workspace>/.jarvistark-tools/profiles/`.
+- An installed Claude Code or Codex plugin keeps `bin/jarvistark.mjs` and `profiles/` under its plugin root. For a skill at `<plugin-root>/skills/<skill-name>/SKILL.md`, that root is two directories above the skill directory. A host-provided `CLAUDE_PLUGIN_ROOT` or `CODEX_PLUGIN_ROOT` can identify the same root.
+- For source development, use a `jarvistark` executable on PATH or a supplied built CLI such as `node "/absolute/path/to/Jarvistark/apps/cli/dist/main.js"`. Source profiles live in the Jarvistark checkout's `profiles/` directory.
+
+Verify the selected executable with `--help`. Keep the runtime root with the verified invocation so intake can locate its profile JSON. Quote paths for the current shell. Use the app's absolute path on every workspace command.
 
 ```sh
-node "/absolute/path/to/plugin/bin/jarvistark.mjs" --workspace "/absolute/path/to/app" status
+node "/absolute/path/to/runtime/bin/jarvistark.mjs" --workspace "/absolute/path/to/app" status
 ```
 
-Use the verified invocation wherever a skill example says `jarvistark`. Pass it to the next skill with the app path.
+Replace `jarvistark` in skill examples with that verified invocation. The CLI and journal operate in the selected app workspace. The skills run through the coding agent's existing model, file tools and command runner.
 
-For a skill loaded from source, use a `jarvistark` executable on PATH or a user-supplied built CLI path such as `node "/absolute/path/to/Jarvistark/apps/cli/dist/main.js"`.
+## Human review
 
-## Workspace review
+Present the proposed claims or tasks directly in the conversation. Include their minted IDs, exact text or task outcome, changes from accepted scope, source passages, dependencies and acceptance commands. Ask the person to approve, reject or revise the displayed items. Material edits require a fresh proposal and review.
 
-Run `review` for a requirements or architecture checkpoint. For a final task review that can start a build, run `review --build`. For a planning-only request, use `review`. Open one window per checkpoint. Tell the person to select the items they have read and enter their name. They can approve selected claims, reject claims with a reason, approve task revisions, or leave items pending. A changed workspace requires a fresh review.
+Run `review --format json` to obtain the exact review snapshot and its `reviewedHead`. Show the relevant claim or task records in chat and obtain the person's explicit selection and decision. Use their stated reviewer name. Write that decision to a scratch JSON file and run `record-review /absolute/path/to/decision.json` through the host's human permission flow.
 
-The command opens the OS browser and waits. Keep its process alive and poll the same command session for the result. If the host sandbox requires permission for loopback or opening the browser, request that permission through the host. Leave the private address, browser forms and decisions with the person. Never drive the review window or script a terminal confirmation on their behalf.
+```json
+{
+  "reviewedHead": "sha256:the-head-returned-by-review",
+  "by": "Reviewer name",
+  "action": "approve-tasks",
+  "ids": ["TSK-001"]
+}
+```
 
-- **Return to Codex** yields `action: reviewed`. Reload `status` and continue the requested planning stage from the recorded decisions.
-- **Start next task** yields `action: build`, the workspace, `dispatchId` and the compiled `prompt`. Act as the builder in the current session. Use the same CLI and workspace to run `begin-build DISPATCH_ID` before editing. Its successful result contains the exact reviewed prompt and the attempt ID. Carry it out through [implementation and verification](../../jarvistark-implementation/SKILL.md). A failed claim means the work moved or another consumer took it. Inspect `status` before doing anything else.
-- If the window closes before returning a result, end that waiting command and reopen review. Saved decisions survive. If a build request is interrupted before pickup, reopen `review --build` to recover it, or use its recorded event ID with `begin-build`. An in-progress attempt is visible in `status`.
+Actions are `approve-claims`, `approve-tasks`, `reject-claims` and `scope`. Claim and task decisions use `ids`. Rejection also needs `reason`. A scope decision uses `answers` with JSON booleans keyed by the saved profile's question IDs. Copy the snapshot's exact head into `reviewedHead`. A stale head or changed selection requires a new review. The journal labels this path host-attested.
 
-On a host without a local desktop browser, the person can use the interactive `approve` and `reject` commands with the same CLI and workspace. Confirm the outcomes in `status`. A requested build can then use `next` and `start` through the implementation skill.
+Keep `record-review` subject to explicit human approval in the host. Never add it to an auto-allow list or record a decision the person has not made. The agent must never pipe terminal confirmation text, operate a human review form or manufacture a reviewer identity to approve its own proposal.
+
+As a terminal alternative, the person can run `approve ID... --by NAME`, `reject CLAIM_ID... --by NAME --reason TEXT` or `scope ANSWERS_FILE --by NAME` and confirm the exact content in their terminal. Keep the same executable and `--workspace`.
+
+Read `status` after review to confirm the recorded decisions. Continue from accepted claims and task definitions. User feedback in chat can guide proposal changes before the decision is recorded. When implementation is requested and work is approved, use `next` and `start` in the current agent session.
+
+If `docs/plan/` already exists in the app, run `export --output .` from that app's root after journal changes and before `validate`. Explicit export refreshes those generated views.
+
+## Optional browser review
+
+Use `review` when the person wants the local browser review for a requirements, scope, architecture or task checkpoint. `review --build` also offers a reviewed task to the waiting host. The CLI opens a private local address and waits. Keep that process alive and poll the same command session for its result. If the host requires permission for loopback or opening the browser, follow its permission flow. The person operates the review surface.
+
+- A return action yields `action: reviewed`. Reload `status` and continue the requested workflow from the saved decisions.
+- A build action yields `action: build`, the workspace, `dispatchId` and a compiled `prompt`. Run `begin-build DISPATCH_ID` once before editing. The successful result contains the reviewed prompt and attempt ID. Continue through [implementation and verification](../../jarvistark-implementation/SKILL.md). If another consumer already claimed it or the workspace changed, inspect `status` before proceeding.
+- If the browser closes before returning a result, stop the waiting command and reopen review. Saved decisions survive. An unclaimed build request can be recovered by reopening `review --build`; an existing attempt appears in `status`.
+
+The terminal and browser paths share the same journal and approval rules. Use the human review path supported by the current host.

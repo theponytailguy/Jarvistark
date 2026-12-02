@@ -1,6 +1,7 @@
 import type { Claim } from "../claims/schema.js";
 import { executionIssues } from "../context/execution.js";
 import { contentHash } from "../ledger/hasher.js";
+import type { Profile } from "../profiles/schema.js";
 import type { WorkTask } from "../workspace.js";
 import type { CompiledPrompt, PromptKind, PromptOptions } from "./schema.js";
 
@@ -32,6 +33,7 @@ export function renderTaskPrompt(
 	contextHash: string,
 	options: PromptOptions,
 	dispatchId?: string,
+	profile?: Profile,
 ): CompiledPrompt {
 	const modes: Record<string, PromptKind> = {
 		failed: "repair",
@@ -57,6 +59,16 @@ export function renderTaskPrompt(
 		`Before editing, reload current state with ${cli} status and ${cli} prompt ${task.id}.`,
 		"Compare the task revision and context fingerprint with this handoff before proceeding.",
 		...missing,
+		...(profile
+			? [
+					"",
+					"## Project profile",
+					`${profile.id} ${profile.version}`,
+					...profile.rules.map((rule) => `- ${rule}`),
+					`Supported capabilities: ${profile.supports.join(", ")}`,
+					`Scope exclusions: ${profile.declines.join(", ")}`,
+				]
+			: []),
 		"",
 		"## Approved requirements and decisions",
 		...claims.map((claim) => `- [${claim.id}] ${claim.kind} (${claim.origin}): ${claim.text}`),
@@ -173,6 +185,7 @@ export function renderTaskPrompt(
 	lines.push(
 		"If scope or design must change, submit a proposal and review the affected task before continuing.",
 		"Report changed files, actual check results, and unresolved blockers. Leave the ledger and generated plan documents to Jarvistark.",
+		`If the app workspace already contains docs/plan, run ${cli} export --output . from the app workspace root after journal changes and before validation.`,
 		`Finish with ${cli} validate and ${cli} next.`,
 	);
 	return finishPrompt(

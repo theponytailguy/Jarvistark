@@ -1,0 +1,1 @@
+A college attendance app where teachers record attendance, class teachers review their classes, administrators manage the school, and parents receive automatic absence notifications.

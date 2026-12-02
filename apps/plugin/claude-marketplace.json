@@ -1,0 +1,11 @@
+{
+	"name": "jarvistark-local",
+	"owner": { "name": "Jarvistark" },
+	"plugins": [
+		{
+			"name": "jarvistark",
+			"source": "./plugins/jarvistark",
+			"description": "Reviewed software planning and verified implementation inside your coding agent."
+		}
+	]
+}

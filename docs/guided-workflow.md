@@ -15,7 +15,22 @@ corepack pnpm test:ci
 
 `corepack pnpm jarvistark --workspace /absolute/path/to/app COMMAND` runs the CLI without a global installation. After building, `node /absolute/path/to/Jarvistark/apps/cli/dist/main.js` is equivalent. JSON file arguments are resolved from the invoking directory; check commands run in the selected app workspace.
 
-In Codex, the entry skill opens the [workspace review](executable-plans.md#review-and-start-a-build-in-codex) during planning. The following commands also support direct terminal use.
+In Claude Code, Cursor, Codex and compatible hosts, the entry skill runs the interview and review in the current agent conversation. The following commands also support direct terminal use.
+
+## Review in the host conversation
+
+`review --format json` returns the current intake, claims, task definitions, readiness findings and `reviewedHead`. The host presents the relevant exact content and asks the person to decide. After their explicit decision, it prepares a scratch payload and runs `record-review decision.json` through the host's human permission controls.
+
+```json
+{
+  "reviewedHead": "sha256:HEAD_FROM_REVIEW",
+  "by": "Reviewer name",
+  "action": "approve-claims",
+  "ids": ["CLM-001"]
+}
+```
+
+Actions include `approve-claims`, `approve-tasks`, `reject-claims` and `scope`. A rejection includes `reason`. A scope decision includes `answers` keyed by the saved profile's question IDs. The engine validates the payload and rejects stale heads before recording any decision. These events carry `reviewMethod: host-attested`. The host supplies human authorization, and its permission configuration must preserve that interaction for the decision command. The Claude plugin supplies a permission hook. Interactive terminal review and optional local browser review remain available.
 
 ## Normal use
 
@@ -29,6 +44,32 @@ In Codex, the entry skill opens the [workspace review](executable-plans.md#revie
 8. `check TSK-001` runs all approved check commands. It records actual combined output, exit status, executor, time, and the attempt's specification fingerprint. A nonzero command, timeout, or output-limit violation fails the check.
 9. `done TSK-001` requires the latest result for every check in the current attempt to be passing and runner-verified. Dependents become eligible automatically. If a check fails, repair the code and `start` a fresh attempt before checking again; prior evidence remains available.
 10. `validate` verifies the journal and structural consistency. `export` prints a complete versioned journal including proposals, approvals, and evidence.
+
+### Profiles and scope
+
+Select a versioned JSON profile when recording a new idea. The definition is saved with the intake so later profile-file edits cannot silently change this project's boundary.
+
+```sh
+jt init idea.txt --profile /absolute/path/to/Jarvistark/profiles/accounts-database/profile.json
+jt status
+jt scope scope-answers.json --by YOUR_NAME
+```
+
+Answer each question ID with a JSON boolean. `profiles/accounts-database/scope.example.json` shows the payload shape. Prepare the answers from the person's actual scope decisions and review them in the interactive terminal. A `true` answer means the capability is required. The scope command records the reviewed answers and returns a nonzero exit status for unanswered or declined capabilities. Such findings block task approval and execution. Corrected scope reviews append history. A change to answers also changes execution context. Existing projects without a profile continue with their reviewed claim scope.
+
+`review` also presents the scope questions with explicit yes/no choices and the saved answers. The person can record scope there alongside the claim and task reviews.
+
+The packaged plugin includes the profile under `profiles/accounts-database/profile.json`. The accounts-and-database boundary excludes payments, multiple permission roles, external integrations beyond sign-in and storage, real-time features and notifications beyond sign-in messages. Interpret the idea and confirm the answers with the person. The engine checks the structured answers.
+
+### Generated plan documents
+
+```sh
+jt export --output /absolute/path/to/app
+jt validate
+jt prompt TSK-001 > task-prompt.md
+```
+
+Export writes `brief.md`, `requirements.md`, `architecture.md`, `tasks.md` and `assumptions.md` under `docs/plan/`. They include review states, check commands and evidence summaries. Each file is bound to the current journal head. Once that directory exists, `validate` detects edited, stale or missing individual documents by comparing their complete contents with the current render. Regenerate explicitly after journal changes. Journal export without `--output` keeps its existing JSON format. An output directory outside the app can be validated by a caller of the document adapter or by exporting into the app workspace before using CLI validation.
 
 `evidence TSK-001 evidence.json` accepts externally reported results with `checkId`, `command`, `executedBy`, `output`, `exitCode`, and `at`. These remain **self-reported** and cannot satisfy the runner requirement. Supplying an `attestation` field is rejected.
 

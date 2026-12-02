@@ -10,6 +10,8 @@ import { IdMinter } from "./ledger/mint.js";
 import { LedgerEvent } from "./ledger/schema.js";
 import type { RunnerPort, StoragePort } from "./ports/storage.js";
 import { WorkspaceChangedError } from "./ports/storage.js";
+import { assessProfile } from "./profiles/assessment.js";
+import { Profile, ScopeAnswers, ScopeReview } from "./profiles/schema.js";
 import { Proposal, type ProposalError, type ProposalResult } from "./proposals/schema.js";
 import { finishPrompt, renderTaskPrompt } from "./render/prompts.js";
 import { type PromptHost, PromptKind, type PromptOptions } from "./render/schema.js";
@@ -119,6 +121,21 @@ export class JarvistarkGate {
 		if (intake && (intakeEvents.length !== 1 || intakeEvents[0].inputHash !== intake.hash)) {
 			throw new Error("Original input does not match its intake event");
 		}
+		if (
+			intake &&
+			intakeEvents[0]?.profileHash !== (intake.profile ? hash(intake.profile) : undefined)
+		)
+			throw new Error("Profile does not match its intake event");
+		if (intake?.scope) {
+			const scopeEvent = this.events.findLast((event) => event.type === "scope.recorded");
+			if (
+				!intake.profile ||
+				!scopeEvent ||
+				scopeEvent.profileHash !== hash(intake.profile) ||
+				hash(scopeEvent.snapshot?.intake?.scope) !== hash(intake.scope)
+			)
+				throw new Error("Scope does not match its review event");
+		}
 		for (const claim of this.data.claims) {
 			if (claim.state === "accepted" || claim.state === "superseded") {
 				const approval = this.events.find((e) => e.id === claim.approval);
@@ -180,7 +197,7 @@ export class JarvistarkGate {
 		}
 	}
 
-	async recordIntake(originalText: string, at = now()) {
+	async recordIntake(originalText: string, at = now(), profile?: unknown) {
 		if (this.data.intake)
 			throw new Error("Original input is immutable; use a proposal to change intent");
 		const intake = Intake.parse({
@@ -188,13 +205,40 @@ export class JarvistarkGate {
 			hash: contentHash(originalText),
 			recordedAt: at,
 			clarifications: [],
+			...(profile !== undefined ? { profile: Profile.parse(profile) } : {}),
 		});
 		const data = clone(this.data);
 		data.intake = intake;
 		const [event] = await this.commit(data, [
-			{ type: "intake.recorded", inputHash: intake.hash, at },
+			{
+				type: "intake.recorded",
+				inputHash: intake.hash,
+				at,
+				...(intake.profile ? { profileHash: hash(intake.profile) } : {}),
+			},
 		]);
 		return { intake: clone(intake), event };
+	}
+
+	async recordScope(raw: unknown, by: string, at = now(), reviewMethod?: "host-attested") {
+		const profile = this.data.intake?.profile;
+		if (!profile) throw new Error("Initialize with a profile before reviewing scope");
+		const answers = ScopeAnswers.parse(raw);
+		const unknown = Object.keys(answers).filter(
+			(id) => !profile.scopeQuestions.some((q) => q.id === id),
+		);
+		if (unknown.length) throw new Error(`Unknown scope questions: ${unknown.join(", ")}`);
+		const data = clone(this.data);
+		required(data.intake).scope = ScopeReview.parse({ answers, by, at });
+		await this.commit(data, [
+			{ type: "scope.recorded", by, profileHash: hash(profile), at, reviewMethod },
+		]);
+		return this.getProfileFindings();
+	}
+
+	getProfileFindings(): ValidationResult["findings"] {
+		const profile = this.data.intake?.profile;
+		return profile ? assessProfile(profile, this.data.intake?.scope?.answers) : [];
 	}
 
 	async recordClarification(sessionId: string, raw: unknown, at = now()) {
@@ -406,7 +450,12 @@ export class JarvistarkGate {
 		return { ok: true, minted, event: events[0].id };
 	}
 
-	async approve(claimIds: string[], by: string, at = now()): Promise<LedgerEvent[]> {
+	async approve(
+		claimIds: string[],
+		by: string,
+		at = now(),
+		reviewMethod?: "host-attested",
+	): Promise<LedgerEvent[]> {
 		identity(by);
 		unique(claimIds, "claim ID");
 		if (!claimIds.length) throw new Error("Select claims to approve");
@@ -429,6 +478,7 @@ export class JarvistarkGate {
 		const inputs: EventInput[] = [
 			{
 				type: "approval.recorded",
+				reviewMethod,
 				reviewedHead: this.ledgerHead,
 				claims: claimIds,
 				by,
@@ -458,7 +508,13 @@ export class JarvistarkGate {
 		return this.commit(data, inputs);
 	}
 
-	async reject(claimIds: string[], by: string, reason = "Rejected by reviewer", at = now()) {
+	async reject(
+		claimIds: string[],
+		by: string,
+		reason = "Rejected by reviewer",
+		at = now(),
+		reviewMethod?: "host-attested",
+	) {
 		identity(by);
 		identity(reason);
 		unique(claimIds, "claim ID");
@@ -474,6 +530,7 @@ export class JarvistarkGate {
 			await this.commit(data, [
 				{
 					type: "rejection.recorded",
+					reviewMethod,
 					claims: claimIds,
 					by,
 					reason,
@@ -519,8 +576,11 @@ export class JarvistarkGate {
 		return (await this.approveTasks([id], by, at))[0];
 	}
 
-	async approveTasks(ids: string[], by: string, at = now()) {
+	async approveTasks(ids: string[], by: string, at = now(), reviewMethod?: "host-attested") {
 		identity(by);
+		const profileFindings = this.getProfileFindings();
+		if (profileFindings.length)
+			throw new Error(profileFindings.map((finding) => finding.message).join("; "));
 		unique(ids, "task ID");
 		if (!ids.length) throw new Error("Select tasks to approve");
 		const data = clone(this.data);
@@ -534,7 +594,14 @@ export class JarvistarkGate {
 					`Task inputs must be accepted before task approval: ${unavailable.join(", ")}`,
 				);
 			task.approval = { by, at, hash: hash(taskDefinition(task)) };
-			inputs.push({ type: "task.approved", task: id, by, at, reviewedHead: this.ledgerHead });
+			inputs.push({
+				type: "task.approved",
+				task: id,
+				by,
+				at,
+				reviewedHead: this.ledgerHead,
+				reviewMethod,
+			});
 		}
 		return this.commit(data, inputs);
 	}
@@ -563,17 +630,37 @@ export class JarvistarkGate {
 			for (const link of this.data.links) {
 				const source = claims.get(link.from);
 				const target = claims.get(link.to);
-				if (source?.state !== "accepted" || !target) continue;
+				if (!source || !target) continue;
 				let add: string | undefined;
 				if (
 					target.state === "accepted" &&
 					["constrains", "blocks"].includes(link.rel) &&
-					ids.has(link.to)
-				)
-					add = link.from;
+					ids.has(link.to) &&
+					source.approval
+				) {
+					let replacement = source;
+					while (replacement.supersededBy) {
+						const successor = claims.get(replacement.supersededBy);
+						if (!successor) break;
+						replacement = successor;
+					}
+					const replaced =
+						replacement.id !== source.id &&
+						replacement.state === "accepted" &&
+						this.data.links.some(
+							(candidate) =>
+								candidate.from === replacement.id &&
+								candidate.to === link.to &&
+								candidate.rel === link.rel,
+						);
+					// An accepted revision must explicitly reconnect the reviewed constraint.
+					// Until then, retain the old input so stale work stays blocked.
+					if (!replaced) add = link.from;
+				}
 				// Keep reviewed dependencies visible even after their input is superseded or retired.
 				// A later proposed link to a new draft takes effect when that draft is accepted.
 				if (
+					source.state === "accepted" &&
 					["depends-on", "derives-from", "implements"].includes(link.rel) &&
 					ids.has(link.from) &&
 					(target.approval || this.linkExistedAtApproval(link, source.approval))
@@ -594,6 +681,9 @@ export class JarvistarkGate {
 
 	private contextHash(task: WorkTask): string {
 		return hash({
+			...(this.data.intake?.profile
+				? { profile: this.data.intake.profile, scope: this.data.intake.scope?.answers }
+				: {}),
 			definition: taskDefinition(task),
 			claims: this.taskClaims(task).map((c) => ({
 				id: c.id,
@@ -611,6 +701,7 @@ export class JarvistarkGate {
 		if (visiting.has(task.id)) return ["Task dependency cycle"];
 		visiting.add(task.id);
 		const reasons: string[] = [];
+		reasons.push(...this.getProfileFindings().map((finding) => finding.message));
 		if (!task.approval) reasons.push("Task awaits approval");
 		const unavailable = unavailableInputs(this.taskClaims(task));
 		if (unavailable.length)
@@ -709,6 +800,7 @@ export class JarvistarkGate {
 			this.contextHash(task),
 			options,
 			dispatchId,
+			this.data.intake?.profile,
 		);
 	}
 
@@ -724,7 +816,8 @@ export class JarvistarkGate {
 					.filter(({ inputs }) => inputs.some((input) => input.id === claim.id))
 					.map(({ task }) => task.id),
 			}));
-		const findings: { code: string; message: string; taskId?: string; claimId?: string }[] = [];
+		const findings: { code: string; message: string; taskId?: string; claimId?: string }[] =
+			this.getProfileFindings();
 		if (!claims.some((claim) => claim.kind === "requirement"))
 			findings.push({
 				code: "REQUIREMENTS_MISSING",
@@ -978,7 +1071,23 @@ export class JarvistarkGate {
 		const persisted = await this.storage.readEvents();
 		if (canonicalJson(persisted) !== canonicalJson(this.events))
 			throw new Error("Stored ledger changed; reload and validate");
-		return validateConsistency(new Map(this.data.claims.map((c) => [c.id, c])), this.getTasks());
+		if (!this.data.intake)
+			return {
+				valid: false,
+				findings: [
+					{
+						code: "INTAKE_REQUIRED",
+						severity: "error",
+						message: "Record the original idea before validating a project workspace.",
+					},
+				],
+			};
+		const consistency = validateConsistency(
+			new Map(this.data.claims.map((c) => [c.id, c])),
+			this.getTasks(),
+		);
+		const findings = [...this.getProfileFindings(), ...consistency.findings];
+		return { valid: findings.every((finding) => finding.severity !== "error"), findings };
 	}
 
 	getClaims(): Claim[] {

@@ -1,4 +1,4 @@
-import type { Claim, Intake, LedgerEvent, Task } from "@jarvistark/core";
+import type { Claim, Intake, JarvistarkGate, LedgerEvent, Task } from "@jarvistark/core";
 import {
 	Check,
 	Copy,
@@ -20,6 +20,7 @@ import {
 } from "../services/exporter.js";
 
 interface ExportTabProps {
+	gate: JarvistarkGate;
 	intake: Intake | null;
 	claims: Claim[];
 	tasks: Task[];
@@ -30,6 +31,7 @@ interface ExportTabProps {
 }
 
 export const ExportTab: React.FC<ExportTabProps> = ({
+	gate,
 	intake,
 	claims,
 	tasks,
@@ -38,7 +40,7 @@ export const ExportTab: React.FC<ExportTabProps> = ({
 	onImportWorkspace,
 	onClearWorkspace,
 }) => {
-	const markdownFiles = generateMarkdownPlan(intake, claims, tasks);
+	const markdownFiles = generateMarkdownPlan(gate);
 	const ledgerFiles = generateCanonicalLedgerFiles(intake, claims, events, tasks);
 	const allFiles: ExportedFile[] = [...markdownFiles, ...ledgerFiles];
 

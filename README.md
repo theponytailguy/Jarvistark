@@ -1,39 +1,86 @@
 # Jarvistark
 
-Jarvistark records approved software intent and derives implementation tasks and coding-agent context from it. The Codex plugin bundles the CLI, the `$jarvistark` entry skill, and workflow skills for planning, prompt compilation, and implementation.
+Jarvistark is an extension for coding agents. Install it in Claude Code, Cursor, Codex or a compatible Agent Skills host, then describe your app idea in that agent's conversation. Jarvistark guides the interview, keeps a reviewed specification, breaks the work into tasks and records the checks run during implementation.
 
-## Use Jarvistark in Codex
+The host agent provides the model and coding tools. Jarvistark provides portable skills and a local deterministic engine. Project history lives in `.jarvistark/ledger/events.ndjson` so work can resume across sessions and supported hosts.
 
-Download the [Jarvistark 0.3.0 plugin](https://raw.githubusercontent.com/sachinsplanet/Jarvistark/v0.3.0/releases/jarvistark-codex-0.3.0.tar.gz). Follow the [plugin installation guide](apps/plugin/README.md), then open your app workspace in Codex. Type `$jarvistark` and select **Jarvistark Planning** in the skill picker, or send `$jarvistark:jarvistark` directly. Describe your app idea. The agent interviews you and prepares reviews for requirements, architecture, and tasks. Jarvistark opens your app’s plan in a local browser. Review the claims and checks there. If you ask to build, select **Start next task** and the same Codex session implements the reviewed task and records check evidence.
+## Build the integrations
 
-## Build from source
+Requires Node.js 22 or later and the pinned pnpm version.
 
 ```sh
 corepack pnpm install --frozen-lockfile
 corepack pnpm build
-corepack pnpm jarvistark --help
-corepack pnpm test:ci
-corepack pnpm build:plugin
 ```
 
-Requires Node 22 or later. The plugin build writes an installable marketplace to `dist/jarvistark-codex/`. See [the guided workflow](docs/guided-workflow.md) for CLI commands, approval boundaries, and storage.
+The build creates three self-contained distributions.
 
-## Use a workflow skill directly
+| Distribution | Use |
+| --- | --- |
+| `dist/jarvistark-claude` | Claude Code plugin marketplace |
+| `dist/jarvistark-codex` | Codex plugin marketplace |
+| `dist/jarvistark` | Portable runtime and project installer |
 
-Search for the skill name after typing `$` in Codex. To invoke it directly as text, prefix the skill name with `jarvistark:`, as in `$jarvistark:jarvistark-intake`.
+## Claude Code
 
-To focus on requirements, ask `$jarvistark-intake` to interview you about the app and prepare source-linked claims for review in your browser. After approval, it gives architecture the current approved claims and calls out any unresolved scope. [Intake and requirements skill](apps/plugin/skills/jarvistark-intake/SKILL.md)
+Register the built marketplace and install the plugin.
 
-For setup guidance in an existing app, ask “Use `$jarvistark-environment` to check what’s installed and what I still need for local development.” The skill inspects the app, gives install and verification commands, and produces a structured handoff for architecture planning. [Environment skill](apps/plugin/skills/jarvistark-environment/SKILL.md)
+```sh
+claude plugin marketplace add "/absolute/path/to/Jarvistark/dist/jarvistark-claude"
+claude plugin install jarvistark@jarvistark-local
+```
 
-Once requirements are approved, you can also invoke `$jarvistark-architecture` directly. Give it the app workspace and the environment handoff if you already have one. It submits the stack, data model, and app structure as linked decision claims for review in your browser. [Architecture skill](apps/plugin/skills/jarvistark-architecture/SKILL.md)
+Start a session in your app repository and invoke the entry skill.
 
-With requirements and architecture approved, ask `$jarvistark-task-planning` to propose implementation tasks for the app workspace. You can review their claim coverage, prerequisites, and acceptance checks before approving them in the review window. [Task planning skill](apps/plugin/skills/jarvistark-task-planning/SKILL.md)
+```text
+/jarvistark:jarvistark Help me build a community seed library.
+```
 
-With tasks approved, ask `$jarvistark-implementation` to implement and verify the next task. It pulls the task from the CLI, runs the approved checks, and records the evidence. It reports what becomes ready after completion. [Implementation skill](apps/plugin/skills/jarvistark-implementation/SKILL.md)
+For local development, `claude --plugin-dir "/absolute/path/to/Jarvistark/dist/jarvistark"` loads the portable bundle directly. The plugin includes a permission hook that asks before recording a host-attested review decision. Its hook configuration requires Claude Code 2.1.295 or later.
 
-Use `$jarvistark:jarvistark-prompts` to compile reviewed plans into coding-agent handoffs. The CLI's `plan` command checks requirement coverage and execution context. `prompt TSK-001` prints a prompt with the approved design, environment, repository context, checks, and current attempt. See the [executable plan workflow](docs/executable-plans.md).
+## Cursor
 
-The [freelancer tracker fixture](fixtures/freelancer-tracker) verifies approvals, task dependencies, real test failures, repair, restart, and a requirement revision through the CLI. It is an in-memory example library used to test Jarvistark, not a deployed app.
+Install project skills, the rule and a self-contained runtime into the app repository.
 
-The [accepted decisions](docs/decisions) describe the guided workflow and the division of responsibilities between the host agent and the core.
+```sh
+node "/absolute/path/to/Jarvistark/dist/jarvistark/bin/jarvistark.mjs" --workspace "/absolute/path/to/app" install cursor
+```
+
+Open or reload that project in Cursor and invoke `/jarvistark`, or ask the agent to use Jarvistark. The installer adds `.cursor/skills/jarvistark*`, `.cursor/rules/jarvistark.mdc` and `.jarvistark-tools/`. Identical installs can be repeated. Conflicting local integration files require resolution before installation.
+
+## Codex and other coding agents
+
+```sh
+codex plugin marketplace add "/absolute/path/to/Jarvistark/dist/jarvistark-codex"
+codex plugin add jarvistark@jarvistark-local
+```
+
+Use `$jarvistark:jarvistark` in a new Codex session. For hosts that discover project `.agents/skills`, install the portable skills with the same runtime and `install generic`.
+
+```sh
+node "/absolute/path/to/Jarvistark/dist/jarvistark/bin/jarvistark.mjs" --workspace "/absolute/path/to/app" install generic
+```
+
+Host discovery and approval controls vary. The [installation guide](apps/plugin/README.md) describes the files and review contract.
+
+## The workflow inside your agent
+
+1. Describe the idea and answer the interview questions in the conversation.
+2. Review proposed requirements and scope. The engine preserves your original input and records accepted claims.
+3. Review architecture and implementation tasks, including their acceptance commands.
+4. Ask the agent to build. It pulls the next eligible task, implements it and records actual check evidence.
+5. Resume, repair or revise the plan through the same skills and journal.
+
+Native chat review uses `review --format json` to pin the displayed content to its ledger head. After the person's explicit decision, the host runs `record-review decision.json` through its permission controls. These decisions are labeled `host-attested`. The engine verifies the head and proposal state. The host enforces human authorization. Interactive terminal and optional local browser review are also supported.
+
+Workflow skills cover intake, environment inspection, architecture, task planning, prompts and implementation. See [the guided workflow](docs/guided-workflow.md), [executable plans](docs/executable-plans.md) and [architecture](docs/architecture.md).
+
+## Development checks
+
+```sh
+corepack pnpm typecheck
+corepack pnpm lint
+corepack pnpm test:ci
+```
+
+The default build packages the agent integrations. The browser prototype is an optional development fixture built with `corepack pnpm build:demo`. The [freelancer tracker](fixtures/freelancer-tracker) and [seed library](fixtures/community-seed-library) exercise the reviewed build loop. The [attendance fixture](fixtures/college-attendance) exercises the accounts-and-database scope boundary.

@@ -39,6 +39,14 @@ async function setup(runner?: RunnerPort, storage: StoragePort = new InMemorySto
 }
 
 describe("authoritative guided workflow", () => {
+	it("requires intake before an empty workspace can validate", async () => {
+		const gate = await JarvistarkGate.create(new InMemoryStorage());
+		expect(await gate.validate()).toMatchObject({
+			valid: false,
+			findings: [{ code: "INTAKE_REQUIRED", severity: "error" }],
+		});
+	});
+
 	it("blocks unapproved tasks, requires runner evidence, retries, unlocks dependencies and resumes", async () => {
 		let exitCode = 1;
 		const runner = {
@@ -245,6 +253,81 @@ describe("authoritative guided workflow", () => {
 		await gate.approve(["CLM-003"], "founder");
 		expect(gate.next()?.prompt).toContain("Only owners");
 	});
+
+	it.each(["constrains", "blocks"])(
+		"retains stale inbound %s inputs until a reviewed replacement link exists",
+		async (rel) => {
+			const runner = {
+				run: async () => ({ exitCode: 0, output: "passed", executedBy: "test-runner" }),
+			};
+			const { gate, storage } = await setup(runner);
+			await gate.approve(["CLM-001"], "founder");
+			await gate.propose({
+				...proposal,
+				id: "PRP-002",
+				ops: [
+					{
+						op: "add",
+						key: "$privacy",
+						claim: {
+							kind: "constraint",
+							origin: "recommended",
+							text: "Only owners can read projects",
+						},
+					},
+					{ op: "link", from: "$privacy", to: "CLM-001", rel },
+				],
+			});
+			await gate.approve(["CLM-002"], "founder");
+			const task = await gate.proposeTask(draft);
+			await gate.approveTask(task.id, "founder");
+			await gate.startTask(task.id);
+			await gate.runChecks(task.id);
+			await gate.done(task.id);
+			await gate.propose({
+				...proposal,
+				id: "PRP-003",
+				ops: [
+					{
+						op: "revise",
+						key: "$privacy",
+						target: "CLM-002",
+						claim: { text: "Only owners can read or write projects" },
+					},
+				],
+			});
+			expect(gate.getTasks()[0].state).toBe("done");
+			await gate.approve(["CLM-003"], "founder");
+			const reopened = await JarvistarkGate.create(storage, runner);
+			expect(reopened.getTasks()[0]).toMatchObject({ state: "blocked", stale: true });
+			expect(reopened.next()).toBeNull();
+			expect(() => reopened.compilePrompt(task.id)).toThrow("CLM-002");
+			await expect(reopened.startTask(task.id)).rejects.toThrow("not ready");
+			await reopened.propose({
+				...proposal,
+				id: "PRP-004",
+				ops: [
+					{
+						op: "revise",
+						key: "$privacy",
+						target: "CLM-003",
+						claim: { text: "Only owners can read or write projects" },
+					},
+					{ op: "link", from: "$privacy", to: "CLM-001", rel },
+				],
+			});
+			expect(reopened.next()).toBeNull();
+			await reopened.approve(["CLM-004"], "founder");
+			expect(reopened.getTasks()[0]).toMatchObject({ state: "ready", stale: true });
+			expect(reopened.next()?.prompt).toContain("Only owners can read or write projects");
+			await reopened.startTask(task.id);
+			await expect(reopened.done(task.id)).rejects.toThrow("runner-verified");
+			await reopened.runChecks(task.id);
+			await reopened.done(task.id);
+			expect(reopened.getTasks()[0].attempts).toHaveLength(2);
+		},
+	);
+
 	it("keeps multi-task approval atomic and waits for approved retirement", async () => {
 		const { gate } = await setup();
 		await gate.approve(["CLM-001"], "founder");

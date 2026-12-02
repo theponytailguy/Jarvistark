@@ -1,11 +1,17 @@
+import { Profile, type ScopeAnswers, assessProfile } from "@jarvistark/core";
 import { AlertTriangle, ArrowRight, CheckCircle, Flame, Sparkles } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
-import { checkProfileBoundary } from "../services/planner.js";
+import profileData from "../../../../profiles/accounts-database/profile.json";
 import { PRESETS } from "../services/presets.js";
 
 interface IntakeTabProps {
-	onSubmitIdea: (text: string, profileId: string, presetId?: string) => Promise<void>;
+	onSubmitIdea: (
+		text: string,
+		profileId: string,
+		scopeAnswers: ScopeAnswers,
+		presetId?: string,
+	) => Promise<void>;
 	existingText?: string;
 }
 
@@ -13,23 +19,28 @@ export const IntakeTab: React.FC<IntakeTabProps> = ({ onSubmitIdea, existingText
 	const [text, setText] = useState(existingText);
 	const [selectedProfile, setSelectedProfile] = useState("accounts-database");
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [scopeAnswers, setScopeAnswers] = useState<ScopeAnswers>({});
+	const [selectedPreset, setSelectedPreset] = useState<string>();
 
-	const boundary = checkProfileBoundary(text, selectedProfile);
+	const profile = selectedProfile === "accounts-database" ? Profile.parse(profileData) : undefined;
+	const findings = profile ? assessProfile(profile, scopeAnswers) : [];
 
 	const handlePresetClick = (presetId: string) => {
 		const preset = PRESETS.find((p) => p.id === presetId);
 		if (preset) {
 			setText(preset.originalText);
-			if (preset.profileId) setSelectedProfile(preset.profileId);
+			setSelectedPreset(preset.id);
+			setSelectedProfile(preset.profileId === "accounts-database" ? preset.profileId : "generic");
+			setScopeAnswers({});
 		}
 	};
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!text.trim() || isSubmitting) return;
+		if (!text.trim() || isSubmitting || findings.length) return;
 		setIsSubmitting(true);
 		try {
-			await onSubmitIdea(text.trim(), selectedProfile);
+			await onSubmitIdea(text, selectedProfile, scopeAnswers, selectedPreset);
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -96,8 +107,11 @@ export const IntakeTab: React.FC<IntakeTabProps> = ({ onSubmitIdea, existingText
 						id="idea-input"
 						rows={5}
 						value={text}
-						onChange={(e) => setText(e.target.value)}
-						placeholder="Example: linux version of app called wispr flow, basically a voice dictation app with audio capture, AI cleanup, and paste into active window..."
+						onChange={(e) => {
+							setText(e.target.value);
+							setSelectedPreset(undefined);
+						}}
+						placeholder="Example: A shared seed inventory where volunteers record deposits and withdrawals."
 						className="w-full rounded-xl bg-slate-950 border border-slate-800 p-4 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all font-mono"
 					/>
 				</div>
@@ -118,9 +132,6 @@ export const IntakeTab: React.FC<IntakeTabProps> = ({ onSubmitIdea, existingText
 							className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
 						>
 							<option value="accounts-database">accounts-database (SaaS, Auth, DB)</option>
-							<option value="desktop-app-with-backend">
-								desktop-app-with-backend (Linux daemon, audio)
-							</option>
 							<option value="generic">generic (Profile-less / Core only)</option>
 						</select>
 					</div>
@@ -130,31 +141,70 @@ export const IntakeTab: React.FC<IntakeTabProps> = ({ onSubmitIdea, existingText
 						<span className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">
 							Profile Boundary Check
 						</span>
-						{boundary.allowed ? (
+						{findings.length === 0 ? (
 							<div className="flex items-center gap-2 p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-900 text-emerald-400 text-xs">
 								<CheckCircle className="w-4 h-4 shrink-0" />
-								<span>Matches profile constraints</span>
+								<span>
+									{profile
+										? "Declared scope fits this profile"
+										: "Generic planning uses reviewed claims to define scope"}
+								</span>
 							</div>
 						) : (
 							<div className="space-y-1 p-2.5 rounded-lg bg-amber-950/40 border border-amber-900 text-amber-300 text-xs">
 								<div className="flex items-center gap-1.5 font-semibold text-amber-400">
 									<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-									<span>Profile Boundary Warning:</span>
+									<span>Scope review required</span>
 								</div>
 								<ul className="list-disc pl-5 space-y-0.5 text-[11px] text-amber-200/80">
-									{boundary.reasons.map((r) => (
-										<li key={r}>{r}</li>
+									{findings.map((finding) => (
+										<li key={finding.path}>{finding.message}</li>
 									))}
 								</ul>
 							</div>
 						)}
 					</div>
 				</div>
+				{profile && (
+					<fieldset className="space-y-4">
+						<legend className="text-sm font-semibold text-slate-200">
+							First version capabilities
+						</legend>
+						{profile.scopeQuestions.map((question) => (
+							<label
+								key={question.id}
+								className="flex items-center justify-between gap-4 text-sm text-slate-300"
+							>
+								<span>{question.text}</span>
+								<select
+									aria-label={question.text}
+									required
+									value={
+										scopeAnswers[question.id] === undefined ? "" : String(scopeAnswers[question.id])
+									}
+									onChange={(event) =>
+										setScopeAnswers((previous) => ({
+											...previous,
+											[question.id]: event.target.value === "true",
+										}))
+									}
+									className="bg-slate-950 rounded-lg border border-slate-700 p-2"
+								>
+									<option value="" disabled>
+										Choose
+									</option>
+									<option value="false">No</option>
+									<option value="true">Yes</option>
+								</select>
+							</label>
+						))}
+					</fieldset>
+				)}
 
 				<div className="flex justify-end pt-2">
 					<button
 						type="submit"
-						disabled={!text.trim() || isSubmitting}
+						disabled={!text.trim() || isSubmitting || findings.length > 0}
 						className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-emerald-500/20"
 					>
 						<span>{isSubmitting ? "Processing..." : "Record Intake & Start Interview"}</span>

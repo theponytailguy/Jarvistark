@@ -30,8 +30,8 @@ export const ClarificationTab: React.FC<ClarificationTabProps> = ({
 		await onAnswerQuestion(qId, val.trim());
 	};
 
-	const answeredCount = Object.keys(answers).length;
-	const _isComplete = questions.length > 0 && answeredCount >= questions.length;
+	const answeredCount = questions.filter((question) => answers[question.id]?.trim()).length;
+	const isComplete = questions.length > 0 && answeredCount === questions.length;
 
 	return (
 		<div className="max-w-4xl mx-auto py-8 px-4 space-y-8">
@@ -63,7 +63,7 @@ export const ClarificationTab: React.FC<ClarificationTabProps> = ({
 					<button
 						type="button"
 						onClick={onSynthesizeProposal}
-						disabled={answeredCount === 0 || isSynthesizing}
+						disabled={!isComplete || isSynthesizing}
 						className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md shadow-emerald-500/20"
 					>
 						<Sparkles className="w-3.5 h-3.5" />

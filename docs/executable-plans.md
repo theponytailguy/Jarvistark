@@ -6,6 +6,10 @@ Use `plan` to inspect approved scope, task coverage, dependencies, and missing e
 
 If a requirement behind an approved design decision is replaced or retired, the task stays blocked. `plan` identifies the affected task and claim. Review the updated decision and task inputs to make a new handoff available.
 
+The same rule applies to constraints linked to a task's claims. When revising a constraint, include its replacement `constrains` or `blocks` link in the proposal. The previous constraint remains a stale input until the replacement and its link are reviewed. Earlier attempts stay recorded and the updated task needs fresh check evidence.
+
+Check commands must encode their behavioral assertions and return exit code zero only when those assertions pass. The `expect` field describes the expected behavior for review. Jarvistark records the command's output and uses its exit code to determine success. It does not evaluate the free-text expectation.
+
 From a built source checkout, run the commands below with the app's absolute workspace path.
 
 ```sh
@@ -24,7 +28,15 @@ The JSON output includes task revision, context fingerprint, content hash, compl
 
 Existing tasks retain their approvals, attempt history, and normal `next` workflow. To enrich one, submit its complete replacement through `revise-task`, including `execution`, then review it with `approve`. `plan` reports missing context and `prompt` returns exit code 1 for incomplete handoffs. The [execution contract](../apps/plugin/skills/jarvistark-prompts/references/execution.md) documents the fields.
 
-## Review and start a build in Codex
+## Review and build inside your coding agent
+
+Invoke Jarvistark in Claude Code with `/jarvistark:jarvistark`, in Cursor with `/jarvistark`, or in Codex with `$jarvistark:jarvistark`. The skills interview the person and show requirements, architecture and task reviews in the current conversation.
+
+The host reads `review --format json`, shows the relevant exact records and obtains an explicit decision. It writes the selected action, IDs, reviewer and `reviewedHead` to a scratch payload and invokes `record-review` through its permission controls. These events are labeled `host-attested`. A changed journal requires a fresh review. Human authorization depends on the host. The Claude plugin supplies a permission-request hook for this command. The terminal review path also remains available.
+
+Once approved work is requested, the host calls `next`, starts an eligible task and follows its compiled prompt in the current session. It records acceptance evidence with `check` and completion with `done`. Refresh existing generated documents before final validation.
+
+## Optional browser review
 
 Open your app workspace and tell Codex “Use $jarvistark to plan and build a Community Seed Library where volunteers track seed packets.” Answer the intake questions in chat. Jarvistark opens a local review window for requirements, architecture, and tasks. It shows cited passages, proposed replacements, prerequisite tasks, commands, and expected results.
 

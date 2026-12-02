@@ -7,8 +7,11 @@
 		"node": ">=22.0.0"
 	},
 	"scripts": {
-		"build": "corepack pnpm -r build",
+		"build": "corepack pnpm --filter @jarvistark/cli... build && node scripts/package-integrations.mjs",
 		"build:plugin": "corepack pnpm --filter @jarvistark/cli... build && node scripts/package-codex-plugin.mjs",
+		"build:claude": "corepack pnpm --filter @jarvistark/cli... build && node scripts/package-claude-plugin.mjs",
+		"build:plugins": "corepack pnpm --filter @jarvistark/cli... build && node scripts/package-integrations.mjs",
+		"build:demo": "corepack pnpm --filter @jarvistark/web build",
 		"test": "corepack pnpm --filter @jarvistark/core build && corepack pnpm --filter @jarvistark/cli build && vitest",
 		"test:ci": "corepack pnpm --filter @jarvistark/core build && corepack pnpm --filter @jarvistark/cli build && vitest run",
 		"lint": "biome check .",

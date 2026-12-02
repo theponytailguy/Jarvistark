@@ -157,6 +157,35 @@ export async function runWorkspaceReview(
 						throw new Error("Enter your name before recording a decision.");
 					const claims = form.getAll("claim");
 					switch (action) {
+						case "review-scope": {
+							const profile = gate.getIntake()?.profile;
+							if (!profile?.scopeQuestions.length)
+								throw new Error("This workspace has no profile scope questions to review.");
+							const expected = new Set(
+								profile.scopeQuestions.map((question) => `scope.${question.id}`),
+							);
+							if (
+								Array.from(form.keys()).some(
+									(key) => key.startsWith("scope.") && !expected.has(key),
+								)
+							)
+								throw new Error("Scope answers must match the selected profile questions.");
+							const answers = Object.fromEntries(
+								profile.scopeQuestions.map((question) => {
+									const values = form.getAll(`scope.${question.id}`);
+									if (values.length !== 1 || !["yes", "no"].includes(values[0]))
+										throw new Error(
+											"Choose exactly one yes or no answer for every scope question.",
+										);
+									return [question.id, values[0] === "yes"];
+								}),
+							);
+							const findings = await gate.recordScope(answers, reviewer);
+							notice = findings.length
+								? `Scope answers recorded. ${findings.map((finding) => finding.message).join(" ")}`
+								: `Scope answers recorded for ${profile.id}.`;
+							break;
+						}
 						case "approve-claims":
 							await gate.approve(claims, reviewer);
 							notice = `Approved ${claims.join(", ")}.`;

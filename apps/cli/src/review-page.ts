@@ -81,6 +81,25 @@ function buildControls(prompt: CompiledPrompt) {
 	${button("build", "Start next task")}`;
 }
 
+function profileScope(intake: Intake | null) {
+	const profile = intake?.profile;
+	if (!profile) return "";
+	const questions = profile.scopeQuestions
+		.map((question) => {
+			const answer = intake.scope?.answers[question.id];
+			return `<p><label for="scope-${e(question.id)}">${e(question.text)}</label>
+		<select id="scope-${e(question.id)}" name="scope.${e(question.id)}">
+		<option value=""${answer === undefined ? " selected" : ""}>Choose an answer</option>
+		<option value="yes"${answer === true ? " selected" : ""}>Yes</option>
+		<option value="no"${answer === false ? " selected" : ""}>No</option></select></p>`;
+		})
+		.join("");
+	return `<section><h2>Project scope</h2><p>Profile <strong>${e(profile.id)}</strong> · ${e(profile.version)}</p>
+	<h3>Supported features</h3>${list(profile.supports)}<h3>Features outside this profile</h3>${list(profile.declines)}
+	${questions}${questions ? button("review-scope", "Record scope answers") : ""}
+	${intake.scope ? `<p class="meta">Scope reviewed by ${e(intake.scope.by)} at ${e(intake.scope.at)}.</p>` : ""}</section>`;
+}
+
 export function renderReview(
 	gate: JarvistarkGate,
 	host: PromptHost,
@@ -110,6 +129,7 @@ export function renderReview(
 	<form method="post">${hidden("head", plan.ledgerHead)}
 	<section><label>Your name <input type="text" name="by" autocomplete="name" required maxlength="120" value="${e(reviewer)}"></label>
 	<p class="meta">Your name is recorded with each decision. Select the items you have reviewed.</p></section>
+	${profileScope(intake)}
 	<section><h2>Requirements and decisions</h2>${claims.map((c) => claimCard(c, intake, links)).join("") || "<p>No claims have been proposed.</p>"}
 	${
 		pendingClaims

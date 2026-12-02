@@ -18,6 +18,7 @@ export class FileStorage implements StoragePort {
 	private constructor(
 		readonly root: string,
 		readonly directory: string,
+		private initializing: boolean,
 	) {}
 
 	static async open(workspace: string, initialize = false) {
@@ -30,7 +31,9 @@ export class FileStorage implements StoragePort {
 			if (!stat.isDirectory() || stat.isSymbolicLink())
 				throw new Error(`Expected a real workspace directory: ${directory}`);
 		}
-		return new FileStorage(root, directory);
+		const storage = new FileStorage(root, directory, initialize);
+		if (!initialize) await storage.readEvents();
+		return storage;
 	}
 
 	private async assertRegular(path: string) {
@@ -50,11 +53,13 @@ export class FileStorage implements StoragePort {
 		try {
 			text = await readFile(path, "utf8");
 		} catch (error) {
-			if (missing(error)) return [];
+			if (missing(error) && this.initializing) return [];
+			if (missing(error)) throw new Error("Missing workspace ledger: events.ndjson");
 			throw error;
 		}
-		if (!text) return [];
+		if (!text) throw new Error("Incomplete ledger: journal is empty");
 		if (!text.endsWith("\n")) throw new Error("Incomplete ledger: final newline is missing");
+		this.initializing = false;
 		return text
 			.trimEnd()
 			.split("\n")
@@ -90,6 +95,7 @@ export class FileStorage implements StoragePort {
 				await file.close();
 			}
 			await rename(temporary, join(this.directory, "events.ndjson"));
+			this.initializing = false;
 		} finally {
 			await unlink(temporary).catch((error) => {
 				if (!missing(error)) throw error;

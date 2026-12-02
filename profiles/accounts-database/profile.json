@@ -1,0 +1,40 @@
+{
+	"id": "accounts-database",
+	"version": "0.1.0",
+	"supports": ["email login", "social login", "database-backed tracking", "file and image uploads"],
+	"declines": [
+		"payments",
+		"multiple user roles",
+		"third-party API integrations",
+		"real-time features",
+		"notifications"
+	],
+	"rules": ["Review data ownership and authorization for every protected operation."],
+	"scopeQuestions": [
+		{
+			"id": "payments",
+			"text": "Does the first version collect payments or charge subscriptions?",
+			"supported": false
+		},
+		{
+			"id": "multiple-user-roles",
+			"text": "Does the first version give different roles different permissions?",
+			"supported": false
+		},
+		{
+			"id": "third-party-api-integrations",
+			"text": "Does the first version use external APIs beyond sign-in and file storage?",
+			"supported": false
+		},
+		{
+			"id": "real-time",
+			"text": "Does the first version need live collaboration or real-time updates?",
+			"supported": false
+		},
+		{
+			"id": "notifications",
+			"text": "Does the first version send notifications beyond sign-in messages?",
+			"supported": false
+		}
+	]
+}

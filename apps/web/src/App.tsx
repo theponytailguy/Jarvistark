@@ -1,14 +1,18 @@
 import {
 	type Claim,
+	IdMinter,
 	type Intake,
 	JarvistarkGate,
 	type LedgerEvent,
+	Profile,
 	type Proposal,
+	ScopeAnswers,
 	type Task,
 	verifyLedgerChain,
 } from "@jarvistark/core";
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import accountsDatabaseProfile from "../../../profiles/accounts-database/profile.json";
 import { ClaimsTab } from "./components/ClaimsTab.js";
 import { ClarificationTab } from "./components/ClarificationTab.js";
 import { ExportTab } from "./components/ExportTab.js";
@@ -19,7 +23,7 @@ import { TasksTab } from "./components/TasksTab.js";
 import {
 	type PlannerQuestion,
 	generateClarificationQuestions,
-	synthesizeProposal,
+	synthesizeInterview,
 } from "./services/planner.js";
 import { PRESETS } from "./services/presets.js";
 import { BrowserStorage } from "./services/storage.js";
@@ -50,6 +54,7 @@ export const App: React.FC = () => {
 	const [questions, setQuestions] = useState<PlannerQuestion[]>([]);
 	const [answers, setAnswers] = useState<Record<string, string>>({});
 	const [isSynthesizing, setIsSynthesizing] = useState(false);
+	const synthesisInProgress = useRef(false);
 
 	// Validation Findings
 	const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -67,7 +72,13 @@ export const App: React.FC = () => {
 		setTasks(currentTasks);
 
 		if (currentIntake) {
-			const preset = PRESETS.find((p) => p.originalText === currentIntake.originalText);
+			const preset = PRESETS.find(
+				(p) =>
+					p.originalText === currentIntake.originalText &&
+					activeGate
+						.getWorkspace()
+						.proposals.some((proposal) => proposal.planner.id === p.proposal.planner.id),
+			);
 			setQuestions(
 				preset
 					? preset.clarificationQuestions.map((q) => ({
@@ -81,17 +92,14 @@ export const App: React.FC = () => {
 						}))
 					: generateClarificationQuestions(currentIntake.originalText),
 			);
-		}
+		} else setQuestions([]);
 
 		// Restore questions/answers if intake has clarifications
-		if (currentIntake && currentIntake.clarifications.length > 0) {
-			const sess = currentIntake.clarifications[0];
-			const answerMap: Record<string, string> = {};
-			for (const q of sess.questions) {
-				answerMap[q.id] = q.answer;
-			}
-			setAnswers(answerMap);
-		}
+		const answerMap: Record<string, string> = {};
+		for (const q of currentIntake?.clarifications.find((session) => session.id === "SESS-001")
+			?.questions ?? [])
+			answerMap[q.id] = q.answer;
+		setAnswers(answerMap);
 
 		// Run gate validation
 		const valResult = await activeGate.validate();
@@ -109,9 +117,15 @@ export const App: React.FC = () => {
 	}, [reloadState]);
 
 	// Apply a full preset to gate and storage
-	const applyPreset = async (activeGate: JarvistarkGate, preset: (typeof PRESETS)[0]) => {
+	const applyPreset = async (
+		activeGate: JarvistarkGate,
+		preset: (typeof PRESETS)[0],
+		profile: Profile | undefined,
+		scopeAnswers: ScopeAnswers,
+	) => {
 		// 1. Record Intake
-		await activeGate.recordIntake(preset.originalText);
+		await activeGate.recordIntake(preset.originalText, undefined, profile);
+		if (profile) await activeGate.recordScope(scopeAnswers, "browser-reviewer");
 
 		// 2. Record clarifications
 		const now = new Date().toISOString();
@@ -168,8 +182,18 @@ export const App: React.FC = () => {
 	};
 
 	// 1. Submit Idea (Intake)
-	const handleSubmitIdea = async (text: string, _profileId: string, presetId?: string) => {
+	const handleSubmitIdea = async (
+		text: string,
+		profileId: string,
+		rawScopeAnswers: ScopeAnswers,
+		presetId?: string,
+	) => {
 		if (!gate) return;
+		if (!["accounts-database", "generic"].includes(profileId))
+			throw new Error("Choose an available profile.");
+		const profile =
+			profileId === "accounts-database" ? Profile.parse(accountsDatabaseProfile) : undefined;
+		const scopeAnswers = ScopeAnswers.parse(rawScopeAnswers);
 
 		if (
 			intake &&
@@ -178,12 +202,12 @@ export const App: React.FC = () => {
 			return;
 
 		// Check if matches preset
-		const preset = PRESETS.find((p) => p.id === presetId || p.originalText.trim() === text.trim());
+		const preset = PRESETS.find((p) => p.id === presetId && p.originalText === text);
 		if (preset) {
 			storage.clear();
 			const freshGate = await JarvistarkGate.create(storage);
 			setGate(freshGate);
-			await applyPreset(freshGate, preset);
+			await applyPreset(freshGate, preset, profile, scopeAnswers);
 			setActiveTab("claims");
 			return;
 		}
@@ -193,7 +217,8 @@ export const App: React.FC = () => {
 		const freshGate = await JarvistarkGate.create(storage);
 		setGate(freshGate);
 
-		await freshGate.recordIntake(text);
+		await freshGate.recordIntake(text, undefined, profile);
+		if (profile) await freshGate.recordScope(scopeAnswers, "browser-reviewer");
 
 		// Generate dynamic questions
 		const qs = generateClarificationQuestions(text);
@@ -209,11 +234,12 @@ export const App: React.FC = () => {
 		if (!gate) return;
 
 		const qObj = questions.find((q) => q.id === qId);
-		const questionText = qObj?.text ?? qId;
+		if (!qObj) throw new Error("Choose a question from the current interview.");
+		if (!answer.trim()) throw new Error("Enter an answer before recording it.");
 
 		await gate.recordClarification("SESS-001", {
 			id: qId,
-			text: questionText,
+			text: qObj.text,
 			answer,
 			answeredAt: new Date().toISOString(),
 		});
@@ -224,62 +250,15 @@ export const App: React.FC = () => {
 
 	// 3. Synthesize Claims from Interview
 	const handleSynthesizeProposal = async () => {
-		if (!gate || !intake) return;
+		if (!gate || !intake || synthesisInProgress.current) return;
+		synthesisInProgress.current = true;
 		setIsSynthesizing(true);
 		try {
-			const proposal = synthesizeProposal(intake.originalText, answers);
-			const result = await gate.propose(proposal);
-			if (!result.ok) throw new Error(result.errors.map((e) => e.message).join("; "));
-
-			if (result.ok) {
-				// Derive starter tasks from minted claims
-				const mintedEntries = Object.entries(result.minted);
-				const claimIds = mintedEntries.map(([, cid]) => cid);
-
-				const derivedTasks: Task[] = [
-					{
-						id: "TSK-001",
-						title: "Project Initialization & Schema Setup",
-						needs: claimIds.slice(0, 2),
-						dependsOn: [],
-						state: "ready",
-						checks: [
-							{
-								id: "CHK-INIT-1",
-								command: "pnpm test",
-								expect: "All test suites pass",
-							},
-						],
-					},
-					{
-						id: "TSK-002",
-						title: "Core Service Implementation",
-						needs: claimIds.length > 2 ? claimIds.slice(2) : claimIds,
-						dependsOn: ["TSK-001"],
-						state: "blocked",
-						checks: [
-							{
-								id: "CHK-CORE-1",
-								command: "pnpm build",
-								expect: "Zero compilation errors",
-							},
-						],
-					},
-				];
-
-				for (const t of derivedTasks) {
-					await gate.proposeTask({
-						title: t.title,
-						needs: t.needs,
-						dependsOn: t.dependsOn,
-						checks: t.checks.map(({ command, expect }) => ({ command, expect })),
-					});
-				}
-
-				await reloadState(gate);
-				setActiveTab("claims");
-			}
+			await synthesizeInterview(gate, questions);
+			await reloadState(gate);
+			setActiveTab("claims");
 		} finally {
+			synthesisInProgress.current = false;
 			setIsSynthesizing(false);
 		}
 	};
@@ -310,7 +289,7 @@ export const App: React.FC = () => {
 	const handleReviseClaim = async (targetClaimId: string, newText: string) => {
 		if (!gate) return;
 		const proposal: Proposal = {
-			id: `PRP-${Date.now().toString().slice(-4)}`,
+			id: IdMinter.fromExisting({ proposals: gate.getWorkspace().proposals }).mintProposalId(),
 			planner: { role: "person", id: "web-reviewer" },
 			ops: [
 				{
@@ -482,8 +461,9 @@ export const App: React.FC = () => {
 					<LedgerTab events={displayedEvents} onTamperTest={handleTamperTest} />
 				)}
 
-				{activeTab === "export" && (
+				{activeTab === "export" && gate && (
 					<ExportTab
+						gate={gate}
 						intake={intake}
 						claims={claims}
 						tasks={tasks}

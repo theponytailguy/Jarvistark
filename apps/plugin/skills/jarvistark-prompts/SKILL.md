@@ -11,4 +11,4 @@ Use the invocation supplied by the caller or resolve the [bundled CLI](../jarvis
 4. Check `prompt TASK_ID --format json` for completeness, revision, and context fingerprint. Pass the compiler output intact to the builder with the app workspace. If a prompt exceeds the context budget, reduce the task's scope through review. Large check outputs are excerpted with hashes and remain available in `export`.
 5. On resume, reload the plan and regenerate the prompt. Use actual recorded failure output for repair. If the user only asks for prompts, return the generated text or its scratch-file location with any unresolved findings.
 
-Open the [workspace review](../jarvistark/references/cli.md#workspace-review) for changed claims or tasks. The build action dispatches the reviewed prompt to the waiting host.
+Use the [human review procedure](../jarvistark/references/cli.md#human-review) for changed claims or tasks. For approved implementation requests, pass the task to the current host through `next` and `start`. The optional browser build action returns a dispatch ID for `begin-build`.

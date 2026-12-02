@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { JarvistarkGate, PromptKind } from "@jarvistark/core";
+import { prepareReview, recordHostDecision } from "./decisions.js";
+import { exportPlanDocuments, validatePlanDocuments } from "./documents.js";
+import { installIntegration } from "./install.js";
 import { runWorkspaceReview } from "./review.js";
 import { LocalRunner } from "./runner.js";
 import { FileStorage } from "./storage.js";
@@ -14,12 +17,17 @@ export interface CliIO {
 
 const help = `Jarvistark — approved intent to verified implementation
 Usage: jarvistark [--workspace DIR] COMMAND [arguments]
-  init IDEA_FILE                 Record immutable original input
+  install cursor|generic         Install project skills and bundled runtime
+  init IDEA_FILE [--profile JSON_FILE] Record immutable input and optional profile
+  scope JSON_FILE --by NAME      Review explicit profile capability answers
   clarify JSON_FILE              Record {sessionId, question}
   propose JSON_FILE              Validate a claim proposal
   task JSON_FILE                 Propose a task definition and checks
   revise-task TASK_ID JSON_FILE  Propose a replacement task definition
-  review [--build]              Open the workspace review in your browser
+  review --format json          Return the exact current plan for native chat review
+  record-review JSON_FILE        Record a human decision attested by the host
+                                Requires host permission and the reviewed ledger head
+  review [--build]              Open an optional local browser review
                                 --build offers the next task to the waiting host
   begin-build EVENT_ID          Claim a reviewed build request and begin its attempt
   approve ID... --by NAME        Review claims or tasks interactively
@@ -35,8 +43,9 @@ Usage: jarvistark [--workspace DIR] COMMAND [arguments]
   evidence TASK_ID JSON_FILE    Record explicitly self-reported evidence
   done TASK_ID                  Complete using passing runner evidence
   validate                      Verify ledger and consistency
-  export                        Print the complete portable journal
-Review decisions are entered in the browser or an interactive terminal.
+  export [--output DIR]          Print journal, or write generated docs under DIR
+Use the host's chat and permission controls for native review.
+Browser and interactive terminal review are also available.
 `;
 
 function commandPrefix(invocation: string[], workspace: string): string {
@@ -61,6 +70,8 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 	const reason = option("--reason");
 	const mode = option("--mode");
 	const format = option("--format");
+	const profilePath = option("--profile");
+	const output = option("--output");
 	const buildIndex = args.indexOf("--build");
 	const offerBuild = buildIndex >= 0;
 	if (offerBuild) args.splice(buildIndex, 1);
@@ -71,13 +82,23 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 	}
 	if (rest.some((a) => a.startsWith("--"))) throw new Error("Unknown option");
 	if (offerBuild && command !== "review") throw new Error("--build applies to review");
-	if ((mode || format) && command !== "prompt")
-		throw new Error("--mode and --format apply to prompt");
+	if (mode && command !== "prompt") throw new Error("--mode applies to prompt");
+	if (format && !["prompt", "review"].includes(command))
+		throw new Error("--format applies to prompt or review");
 	if (format && !["text", "json"].includes(format)) throw new Error("Use --format text or json");
+	if (profilePath && command !== "init") throw new Error("--profile applies to init");
+	if (output && command !== "export") throw new Error("--output applies to export");
 	const arity = (count: number) => {
 		if (rest.length !== count) throw new Error(`${command} expects ${count} argument(s)`);
 	};
 	const json = async (path: string) => JSON.parse(await readFile(resolve(path), "utf8"));
+	if (command === "install") {
+		arity(1);
+		if (rest[0] !== "cursor" && rest[0] !== "generic")
+			throw new Error("Use install cursor or install generic");
+		io.write(await installIntegration(workspace, rest[0]));
+		return 0;
+	}
 	const storage = await FileStorage.open(workspace, command === "init");
 	const gate = await JarvistarkGate.create(storage, new LocalRunner(workspace));
 	const host = {
@@ -87,8 +108,30 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 	switch (command) {
 		case "init":
 			arity(1);
-			io.write(await gate.recordIntake(await readFile(resolve(rest[0]), "utf8")));
+			io.write(
+				await gate.recordIntake(
+					await readFile(resolve(rest[0]), "utf8"),
+					undefined,
+					profilePath ? await json(profilePath) : undefined,
+				),
+			);
 			break;
+		case "scope": {
+			arity(1);
+			if (!by) throw new Error("scope requires --by NAME");
+			const answers = await json(rest[0]);
+			if (
+				!(await io.confirm("review profile scope", {
+					by,
+					profile: gate.getIntake()?.profile,
+					answers,
+				}))
+			)
+				throw new Error("Scope review cancelled");
+			const findings = await gate.recordScope(answers, by);
+			io.write({ allowed: findings.length === 0, findings });
+			return findings.length ? 1 : 0;
+		}
 		case "clarify": {
 			arity(1);
 			const input = await json(rest[0]);
@@ -111,10 +154,24 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 			break;
 		case "review": {
 			arity(0);
+			if (format) {
+				if (format !== "json" || offerBuild || by || reason)
+					throw new Error("Use review --format json without browser options");
+				io.write(prepareReview(gate));
+				break;
+			}
 			if (by || reason) throw new Error("Enter the reviewer and decision in the review window.");
 			const template = await readFile(new URL("./workspace-review.html", import.meta.url), "utf8");
 			io.write(await runWorkspaceReview(storage, host, offerBuild, template));
 			break;
+		}
+		case "record-review": {
+			arity(1);
+			if (by || reason)
+				throw new Error("Include reviewer and reason in the reviewed decision file");
+			const result = await recordHostDecision(gate, await json(rest[0]));
+			io.write(result);
+			return result.action === "scope" && result.findings.length ? 1 : 0;
 		}
 		case "begin-build":
 			arity(1);
@@ -190,13 +247,19 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 			break;
 		case "validate": {
 			arity(0);
-			const result = await gate.validate();
+			const consistency = await gate.validate();
+			const findings = [...consistency.findings, ...(await validatePlanDocuments(workspace, gate))];
+			const result = { valid: findings.every((finding) => finding.severity !== "error"), findings };
 			io.write(result);
 			return result.valid ? 0 : 1;
 		}
 		case "export":
 			arity(0);
-			io.write({ schemaVersion: 1, events: gate.getEvents() });
+			io.write(
+				output
+					? await exportPlanDocuments(resolve(output), gate)
+					: { schemaVersion: 1, events: gate.getEvents() },
+			);
 			break;
 		default:
 			throw new Error(`Unknown command: ${command}`);

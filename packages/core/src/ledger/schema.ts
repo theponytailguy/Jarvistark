@@ -14,6 +14,7 @@ const BaseEvent = z.object({
 	prev: z.string(), // hash of previous event ("GENESIS" for first)
 	hash: z.string(), // hash of this event's content
 	at: z.string().datetime(),
+	reviewMethod: z.literal("host-attested").optional(),
 	snapshot: WorkspaceData.optional(),
 });
 
@@ -22,8 +23,15 @@ const BaseEvent = z.object({
 export const IntakeRecorded = BaseEvent.extend({
 	type: z.literal("intake.recorded"),
 	inputHash: z.string(),
+	profileHash: z.string().optional(),
 });
 export type IntakeRecorded = z.infer<typeof IntakeRecorded>;
+
+export const ScopeRecorded = BaseEvent.extend({
+	type: z.literal("scope.recorded"),
+	by: z.string().trim().min(1),
+	profileHash: z.string(),
+});
 
 export const ClarificationRecorded = BaseEvent.extend({
 	type: z.literal("clarification.recorded"),
@@ -108,6 +116,7 @@ export const BuildRequested = BaseEvent.extend({
 
 export const LedgerEvent = z.discriminatedUnion("type", [
 	IntakeRecorded,
+	ScopeRecorded,
 	ClarificationRecorded,
 	ProposalRecorded,
 	ApprovalRecorded,

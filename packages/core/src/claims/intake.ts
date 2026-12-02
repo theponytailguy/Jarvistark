@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Profile, ScopeReview } from "../profiles/schema.js";
 
 // === Clarification Session ===
 // Gap #3: Model clarification sessions as first-class ledger data
@@ -34,5 +35,7 @@ export const Intake = z.object({
 	hash: z.string(), // SHA-256 hex of originalText, computed by adapter
 	recordedAt: z.string().datetime(),
 	clarifications: z.array(ClarificationSession).default([]),
+	profile: Profile.optional(),
+	scope: ScopeReview.optional(),
 });
 export type Intake = z.infer<typeof Intake>;

@@ -29,6 +29,7 @@ try {
 			join(plugin, ".codex-plugin/plugin.json"),
 		),
 		cp(join(pluginSource, "skills"), join(plugin, "skills"), { recursive: true }),
+		cp(join(repo, "profiles"), join(plugin, "profiles"), { recursive: true }),
 		copyFile(
 			join(repo, "apps/cli/dist/workspace-review.html"),
 			join(plugin, "bin/workspace-review.html"),

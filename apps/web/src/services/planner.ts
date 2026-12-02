@@ -1,52 +1,16 @@
-import type { ClarificationOption, Proposal } from "@jarvistark/core";
+import {
+	type Claim,
+	type ClarificationOption,
+	IdMinter,
+	type JarvistarkGate,
+	type Proposal,
+} from "@jarvistark/core";
 
 export interface PlannerQuestion {
 	id: string;
 	text: string;
 	options: ClarificationOption[];
 	recommendation: string;
-}
-
-export interface ProfileBoundaryCheck {
-	allowed: boolean;
-	reasons: string[];
-}
-
-export function checkProfileBoundary(
-	text: string,
-	profileId = "accounts-database",
-): ProfileBoundaryCheck {
-	const lower = text.toLowerCase();
-	const reasons: string[] = [];
-
-	if (profileId === "accounts-database") {
-		if (
-			lower.includes("payment") ||
-			lower.includes("stripe") ||
-			lower.includes("subscription fee")
-		) {
-			reasons.push("Payments are declined in v1 (scope boundary)");
-		}
-		if (
-			lower.includes("voice") ||
-			lower.includes("microphone") ||
-			lower.includes("audio") ||
-			lower.includes("dictation")
-		) {
-			reasons.push("Hardware audio / dictation is outside the accounts-database web profile");
-		}
-		if (lower.includes("real-time") || lower.includes("chat") || lower.includes("websocket")) {
-			reasons.push("Real-time messaging is declined in v1");
-		}
-		if (lower.includes("desktop") || lower.includes("linux") || lower.includes("daemon")) {
-			reasons.push("System-level desktop daemons are outside the accounts-database profile");
-		}
-	}
-
-	return {
-		allowed: reasons.length === 0,
-		reasons,
-	};
 }
 
 /**
@@ -142,7 +106,11 @@ export function generateClarificationQuestions(ideaText: string): PlannerQuestio
 /**
  * Generate claim proposal based on answered questions and original idea.
  */
-export function synthesizeProposal(ideaText: string, answers: Record<string, string>): Proposal {
+export function synthesizeProposal(
+	ideaText: string,
+	answers: Record<string, string>,
+	id: Proposal["id"],
+): Proposal {
 	const ops: Proposal["ops"] = [
 		{
 			op: "add",
@@ -178,9 +146,43 @@ export function synthesizeProposal(ideaText: string, answers: Record<string, str
 	}
 
 	return {
-		id: "PRP-001",
+		id,
 		planner: { role: "host-agent", id: "browser-planner" },
 		ops,
 		createdAt: new Date().toISOString(),
 	};
+}
+
+export async function synthesizeInterview(
+	gate: JarvistarkGate,
+	questions: PlannerQuestion[],
+): Promise<Claim[]> {
+	const intake = gate.getIntake();
+	if (!intake) throw new Error("Record an idea before proposing claims.");
+	const recorded = intake.clarifications.find((session) => session.id === "SESS-001");
+	const answers: Record<string, string> = {};
+	for (const question of questions) {
+		const answer = recorded?.questions.find((entry) => entry.id === question.id);
+		if (!answer?.answer.trim() || answer.text !== question.text)
+			throw new Error("Answer every interview question before proposing claims.");
+		answers[question.id] = answer.answer;
+	}
+	if (!questions.length) throw new Error("Complete the interview before proposing claims.");
+	const { proposals } = gate.getWorkspace();
+	if (
+		proposals.some(
+			(proposal) =>
+				proposal.planner.id === "browser-planner" &&
+				proposal.ops.some((operation) => operation.op === "add" && operation.key === "$idea"),
+		)
+	)
+		return gate.getClaims();
+	if (gate.getClaims().length)
+		throw new Error(
+			"Claims already exist. Review or revise the recorded claims to change the plan.",
+		);
+	const proposalId = IdMinter.fromExisting({ proposals }).mintProposalId();
+	const result = await gate.propose(synthesizeProposal(intake.originalText, answers, proposalId));
+	if (!result.ok) throw new Error(result.errors.map((error) => error.message).join("; "));
+	return gate.getClaims();
 }
