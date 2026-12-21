@@ -43,9 +43,10 @@ Usage: jarvistark [--workspace DIR] COMMAND [arguments]
                                 Compile task, verification, repair, resume, or delivery
   prompt --mode project         Compile the project execution handoff
   start TASK_ID                 Begin a fresh attempt (also retries failures)
-  check TASK_ID                 Execute approved checks in the workspace
+  check TASK_ID                 Run reviewed development checks and get the ledger head
+  verify TASK_ID --head HEAD    Rerun checks on the same source after inspecting it
   evidence TASK_ID JSON_FILE    Record explicitly self-reported evidence
-  done TASK_ID                  Complete using passing runner evidence
+  done TASK_ID                  Complete only on the verified source
   validate                      Verify ledger and consistency
   export [--output DIR]          Print journal, or write generated docs under DIR
 Use the host's chat and permission controls for native review.
@@ -78,6 +79,7 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 	const output = option("--output");
 	const agentRole = option("--agent");
 	const briefPath = option("--brief");
+	const head = option("--head");
 	const buildIndex = args.indexOf("--build");
 	const offerBuild = buildIndex >= 0;
 	if (offerBuild) args.splice(buildIndex, 1);
@@ -92,6 +94,7 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 		throw new Error("--mode applies to prompt or handoff");
 	if (agentRole && command !== "handoff") throw new Error("--agent applies to handoff");
 	if (briefPath && command !== "handoff") throw new Error("--brief applies to handoff");
+	if (head && command !== "verify") throw new Error("--head applies to verify");
 	if (format && !["prompt", "review"].includes(command))
 		throw new Error("--format applies to prompt or review");
 	if (format && !["text", "json"].includes(format)) throw new Error("Use --format text or json");
@@ -114,7 +117,22 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 		return 0;
 	}
 	const storage = await FileStorage.open(workspace, command === "init");
-	const gate = await JarvistarkGate.create(storage, new LocalRunner(workspace));
+	if (command === "check" || command === "verify" || command === "done") {
+		arity(1);
+		if (command === "verify" && !head)
+			throw new Error("verify requires --head from the current verifier handoff or status");
+		return storage.withExecutionLock(async () => {
+			const gate = await JarvistarkGate.create(storage, new LocalRunner(storage.root));
+			if (command === "done") {
+				io.write(await gate.done(rest[0]));
+				return 0;
+			}
+			const task = head ? await gate.verifyChecks(rest[0], head) : await gate.runChecks(rest[0]);
+			io.write({ ...task, ledgerHead: gate.ledgerHead });
+			return task.checks.every((c) => c.result?.status === "passed") ? 0 : 1;
+		});
+	}
+	const gate = await JarvistarkGate.create(storage);
 	const host = {
 		workspace,
 		commandPrefix: commandPrefix(io.invocation ?? ["jarvistark"], workspace),
@@ -228,7 +246,12 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 		}
 		case "status":
 			arity(0);
-			io.write({ intake: gate.getIntake(), claims: gate.getClaims(), tasks: gate.getTasks() });
+			io.write({
+				ledgerHead: gate.ledgerHead,
+				intake: gate.getIntake(),
+				claims: gate.getClaims(),
+				tasks: gate.getTasks(),
+			});
 			break;
 		case "next":
 			arity(0);
@@ -256,20 +279,10 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 			arity(1);
 			io.write(await gate.startTask(rest[0]));
 			break;
-		case "check": {
-			arity(1);
-			const task = await gate.runChecks(rest[0]);
-			io.write(task);
-			return task.checks.every((c) => c.result?.status === "passed") ? 0 : 1;
-		}
 		case "evidence":
 			arity(2);
 			await gate.recordEvidence(rest[0], await json(rest[1]));
 			io.write({ recorded: true, attestation: "self-reported" });
-			break;
-		case "done":
-			arity(1);
-			io.write(await gate.done(rest[0]));
 			break;
 		case "validate": {
 			arity(0);

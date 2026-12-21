@@ -12,8 +12,13 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.packages.outputs.release }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v4
 
@@ -32,3 +37,48 @@ jobs:
 
       - name: Test
         run: pnpm test:ci
+
+      - name: Build the landing page and planner
+        run: pnpm build:demo
+
+      - name: Check bundles and clean installs
+        id: packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./apps/plugin/.codex-plugin/plugin.json').version")"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sums="releases/SHA256SUMS-$version.txt"
+          if git diff --quiet HEAD^ HEAD -- releases/ apps/plugin/.codex-plugin/plugin.json apps/plugin/.claude-plugin/plugin.json; then
+            pnpm release:pack
+          else
+            pnpm release:check
+            if [[ -f "releases/v$version.md" ]] && ! git cat-file -e "HEAD^:$sums" 2>/dev/null; then
+              echo "release=$version" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+  publish:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.release != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: releases
+      - name: Publish newly versioned archives after all checks pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.release }}
+        working-directory: releases
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha256sum --check "SHA256SUMS-$VERSION.txt"
+          gh release create "v$VERSION" --target "$GITHUB_SHA" \
+            --title "JarviStark v$VERSION" --notes-file "v$VERSION.md" \
+            "jarvistark-codex-$VERSION.tar.gz" "jarvistark-claude-$VERSION.tar.gz" \
+            "jarvistark-portable-$VERSION.tar.gz" "SHA256SUMS-$VERSION.txt"

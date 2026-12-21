@@ -12,6 +12,8 @@
 		"build:claude": "corepack pnpm --filter @jarvistark/cli... build && node scripts/package-claude-plugin.mjs",
 		"build:plugins": "corepack pnpm --filter @jarvistark/cli... build && node scripts/package-integrations.mjs",
 		"build:demo": "corepack pnpm --filter @jarvistark/web build",
+		"release:pack": "corepack pnpm build && node scripts/release.mjs --pack",
+		"release:check": "corepack pnpm build && node scripts/release.mjs --check",
 		"test": "corepack pnpm --filter @jarvistark/core build && corepack pnpm --filter @jarvistark/cli build && vitest",
 		"test:ci": "corepack pnpm --filter @jarvistark/core build && corepack pnpm --filter @jarvistark/cli build && vitest run",
 		"lint": "biome check .",

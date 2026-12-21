@@ -21,12 +21,12 @@ import {
 	X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { version } from "../../plugin/.codex-plugin/plugin.json";
 import "./landing.css";
 
-const repo = "https://github.com/sachinsplanet/Jarvistark";
-const docs = `${repo}/blob/v0.3.0/apps/plugin/README.md`;
-const archive =
-	"https://raw.githubusercontent.com/sachinsplanet/Jarvistark/v0.3.0/releases/jarvistark-codex-0.3.0.tar.gz";
+const repo = "https://github.com/theponytailguy/Jarvistark";
+const docs = `${repo}/blob/main/apps/plugin/README.md`;
+const archive = `${repo}/raw/refs/heads/main/releases/jarvistark-codex-${version}.tar.gz`;
 const install =
 	"codex plugin marketplace add ./jarvistark-codex\ncodex plugin add jarvistark@jarvistark-local";
 const invoke = "$jarvistark:jarvistark Help me build a community seed library.";
@@ -41,13 +41,13 @@ const stages = [
 		title: "Review the plan",
 		icon: Layers3,
 		description:
-			"See how each requirement maps to a design decision, a task, and a check. Approve the plan in your browser.",
+			"Review the requirements, tasks and test commands in your coding tool, terminal or browser.",
 	},
 	{
 		title: "Build with evidence",
 		icon: ListChecks,
 		description:
-			"Codex picks up the approved task. JarviStark records the check output so you can see what works.",
+			"Your coding agent builds the task. JarviStark records two test runs and checks that the files still match before completion.",
 	},
 ];
 function Brand() {
@@ -200,8 +200,8 @@ export function Landing() {
 				<section className="js-hero">
 					<div className="js-wrap js-hero-inner">
 						<div className="js-hero-copy">
-							<a href={`${repo}/tree/v0.3.0`} className="js-release">
-								<i /> v0.3.0 <span /> CODEX PLUGIN <ChevronRight size={12} />
+							<a href={`${repo}/tree/main/releases`} className="js-release">
+								<i /> v{version} <span /> 7 AGENTS · 12 SKILLS <ChevronRight size={12} />
 							</a>
 							<h1>
 								Big ideas.
@@ -244,7 +244,7 @@ export function Landing() {
 							<Monitor /> Runs locally
 						</span>
 						<span>
-							<Terminal /> Built for Codex
+							<Terminal /> Codex, Claude Code &amp; Cursor
 						</span>
 						<span>
 							<GitBranch /> Versioned plans
@@ -296,7 +296,10 @@ export function Landing() {
 							<h2>
 								Bring your first idea<span>.</span>
 							</h2>
-							<p>Use Node.js 22 or later and a Codex version that supports plugins.</p>
+							<p>
+								Use Node.js 22 or later. For Claude Code, Cursor and other hosts, see the
+								installation guide.
+							</p>
 							<a className="js-text-link" href={docs}>
 								<BookOpen size={16} /> Installation guide <ArrowUpRight size={14} />
 							</a>
@@ -318,7 +321,7 @@ export function Landing() {
 								<>
 									<p>
 										<a href={archive}>
-											<ArrowDownToLine size={14} /> Download v0.3.0
+											<ArrowDownToLine size={14} /> Download Codex v{version}
 										</a>
 										, extract it, and run these commands from its parent directory.
 									</p>

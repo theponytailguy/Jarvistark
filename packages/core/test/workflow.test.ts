@@ -50,6 +50,7 @@ describe("authoritative guided workflow", () => {
 	it("blocks unapproved tasks, requires runner evidence, retries, unlocks dependencies and resumes", async () => {
 		let exitCode = 1;
 		const runner = {
+			sourceHash: async () => "source-v1",
 			run: async () => ({
 				exitCode,
 				output: exitCode ? "assertion failed" : "2 tests passed",
@@ -97,11 +98,13 @@ describe("authoritative guided workflow", () => {
 		const resumed = await JarvistarkGate.create(storage, runner);
 		await resumed.startTask(first.id);
 		await resumed.runChecks(first.id);
+		await resumed.verifyChecks(first.id, resumed.ledgerHead);
 		await resumed.done(first.id);
 		expect(resumed.next()?.task.id).toBe(second.id);
 		expect(resumed.getTasks()[0].attempts).toHaveLength(2);
 		await resumed.startTask(second.id);
 		await resumed.runChecks(second.id);
+		await resumed.verifyChecks(second.id, resumed.ledgerHead);
 		await resumed.done(second.id);
 		const final = await JarvistarkGate.create(storage);
 		expect(final.next()).toBeNull();
@@ -178,6 +181,7 @@ describe("authoritative guided workflow", () => {
 
 	it("invalidates completed dependent work after a claim revision and retains evidence", async () => {
 		const runner = {
+			sourceHash: async () => "source-v1",
 			run: async () => ({ exitCode: 0, output: "pass", executedBy: "test-runner" }),
 		};
 		const { gate, storage } = await setup(runner);
@@ -186,6 +190,7 @@ describe("authoritative guided workflow", () => {
 		await gate.approveTask(first.id, "founder");
 		await gate.startTask(first.id);
 		await gate.runChecks(first.id);
+		await gate.verifyChecks(first.id, gate.ledgerHead);
 		await gate.done(first.id);
 		await gate.propose({
 			...proposal,
@@ -208,6 +213,7 @@ describe("authoritative guided workflow", () => {
 		await gate.startTask(first.id);
 		await expect(gate.done(first.id)).rejects.toThrow("runner-verified");
 		await gate.runChecks(first.id);
+		await gate.verifyChecks(first.id, gate.ledgerHead);
 		await gate.done(first.id);
 		const resumed = await JarvistarkGate.create(storage);
 		expect(resumed.getTasks()[0].attempts).toHaveLength(2);
@@ -258,6 +264,7 @@ describe("authoritative guided workflow", () => {
 		"retains stale inbound %s inputs until a reviewed replacement link exists",
 		async (rel) => {
 			const runner = {
+				sourceHash: async () => "source-v1",
 				run: async () => ({ exitCode: 0, output: "passed", executedBy: "test-runner" }),
 			};
 			const { gate, storage } = await setup(runner);
@@ -283,6 +290,7 @@ describe("authoritative guided workflow", () => {
 			await gate.approveTask(task.id, "founder");
 			await gate.startTask(task.id);
 			await gate.runChecks(task.id);
+			await gate.verifyChecks(task.id, gate.ledgerHead);
 			await gate.done(task.id);
 			await gate.propose({
 				...proposal,
@@ -323,6 +331,7 @@ describe("authoritative guided workflow", () => {
 			await reopened.startTask(task.id);
 			await expect(reopened.done(task.id)).rejects.toThrow("runner-verified");
 			await reopened.runChecks(task.id);
+			await reopened.verifyChecks(task.id, reopened.ledgerHead);
 			await reopened.done(task.id);
 			expect(reopened.getTasks()[0].attempts).toHaveLength(2);
 		},
@@ -352,6 +361,7 @@ describe("authoritative guided workflow", () => {
 			| ((value: { exitCode: number; output: string; executedBy: string }) => void)
 			| undefined;
 		const runner = {
+			sourceHash: async () => "source-v1",
 			run: () =>
 				new Promise<{ exitCode: number; output: string; executedBy: string }>((resolve) => {
 					finish = resolve;
@@ -363,6 +373,7 @@ describe("authoritative guided workflow", () => {
 		await gate.approveTask(task.id, "founder");
 		await gate.startTask(task.id);
 		const running = gate.runChecks(task.id);
+		await Promise.resolve();
 		await gate.proposeTask({ ...draft, title: "Revised task" }, task.id);
 		if (!finish) throw new Error("Runner never started");
 		finish({ exitCode: 0, output: "old test passed", executedBy: "test-runner" });
@@ -372,6 +383,7 @@ describe("authoritative guided workflow", () => {
 
 	it("invalidates completed dependents when a prerequisite definition changes", async () => {
 		const runner = {
+			sourceHash: async () => "source-v1",
 			run: async () => ({ exitCode: 0, output: "passed", executedBy: "test-runner" }),
 		};
 		const { gate } = await setup(runner);
@@ -382,6 +394,7 @@ describe("authoritative guided workflow", () => {
 		for (const task of [first, second]) {
 			await gate.startTask(task.id);
 			await gate.runChecks(task.id);
+			await gate.verifyChecks(task.id, gate.ledgerHead);
 			await gate.done(task.id);
 		}
 		await gate.proposeTask({ ...draft, title: "Improved project model" }, first.id);
@@ -389,6 +402,7 @@ describe("authoritative guided workflow", () => {
 		await gate.approveTask(first.id, "founder");
 		await gate.startTask(first.id);
 		await gate.runChecks(first.id);
+		await gate.verifyChecks(first.id, gate.ledgerHead);
 		await gate.done(first.id);
 		expect(gate.getTasks().find((t) => t.id === second.id)?.state).toBe("ready");
 		await gate.startTask(second.id);

@@ -4,6 +4,20 @@ Jarvistark is an extension for coding agents. Install it in Claude Code, Cursor,
 
 The host agent provides the model and coding tools. Jarvistark provides portable skills and a local deterministic engine. Project history lives in `.jarvistark/ledger/events.ndjson` so work can resume across sessions and supported hosts.
 
+## Download v0.4.0
+
+Choose one package and extract it with hidden directories intact. Node.js 22 or newer is required.
+
+| Host | Download | Extracted directory |
+| --- | --- | --- |
+| Codex | [Codex marketplace](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-codex-0.4.0.tar.gz) | `jarvistark-codex` |
+| Claude Code | [Claude Code marketplace](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-claude-0.4.0.tar.gz) | `jarvistark-claude` |
+| Cursor and compatible hosts | [Portable runtime](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-portable-0.4.0.tar.gz) | `jarvistark` |
+
+Keep the extracted directory in a stable location. Use its absolute path in place of the corresponding `dist` folder in the [installation guide](apps/plugin/README.md). See the [checksums](releases/SHA256SUMS-0.4.0.txt) and [upgrade notes](releases/v0.4.0.md).
+
+The builder runs `check TASK_ID`. After inspection the verifier runs `verify TASK_ID --head HEAD` using the inspected packet’s `ledgerHead`, followed by `done TASK_ID`. Both runs must pass against the same workspace files. The host provides separate workers where supported. Review commands and scripts before approval. They run with your operating system permissions.
+
 ## Agents and skills
 
 The main conversation coordinates seven agent roles and twelve skills.
@@ -101,6 +115,9 @@ For focused analysis, use `handoff [TASK_ID] --agent prompt-enhancer`, `--agent 
 corepack pnpm typecheck
 corepack pnpm lint
 corepack pnpm test:ci
+corepack pnpm release:check
 ```
+
+On Linux with GNU tar, `release:check` compares a fresh build with the current versioned archives, checks the catalogs and runs clean installs. To prepare a new version, bump both plugin manifests and run `corepack pnpm release:pack`. Keep previously released versions intact.
 
 The default build packages the agent integrations. The browser prototype is an optional development fixture built with `corepack pnpm build:demo`. The [freelancer tracker](fixtures/freelancer-tracker) and [seed library](fixtures/community-seed-library) exercise the reviewed build loop. The [attendance fixture](fixtures/college-attendance) exercises the accounts-and-database scope boundary.

@@ -146,6 +146,13 @@ export function renderPlanDocuments(gate: JarvistarkGate): PlanDocument[] {
 				lines.push(
 					`- ${evidence.checkId} — ${evidence.exitCode === 0 ? "passed" : "failed"}, ${evidence.attestation}, exit ${evidence.exitCode}`,
 					`  - Executor — ${evidence.executedBy}`,
+					...(evidence.phase
+						? [
+								`  - Phase — ${evidence.phase}`,
+								`  - Source — ${evidence.sourceHash}`,
+								`  - Run head — ${evidence.runHead}`,
+							]
+						: []),
 					`  - Recorded — ${evidence.at}`,
 					`  - Output hash — ${contentHash(evidence.output)}`,
 				);

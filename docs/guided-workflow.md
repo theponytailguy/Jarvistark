@@ -42,8 +42,9 @@ Actions include `approve-claims`, `approve-tasks`, `reject-claims` and `scope`. 
 6. `approve TSK-001 --by YOUR_NAME` reviews the exact task and commands. No task can start before its inputs and definition are accepted.
 7. `next` returns an eligible task and deterministic prompt. `status` explains blocked tasks. `start TSK-001` begins an attempt.
 8. `check TSK-001` runs all approved check commands. It records actual combined output, exit status, executor, time, and the attempt's specification fingerprint. A nonzero command, timeout, or output-limit violation fails the check.
-9. `done TSK-001` requires the latest result for every check in the current attempt to be passing and runner-verified. Dependents become eligible automatically. If a check fails, repair the code and `start` a fresh attempt before checking again; prior evidence remains available.
-10. `validate` verifies the journal and structural consistency. `export` prints a complete versioned journal including proposals, approvals, and evidence.
+9. Inspect the source and tests against the approved task. Run `verify TSK-001 --head HEAD` with the exact `ledgerHead` from the inspected verifier handoff or `status`. This repeats the complete suite against the same source. A stale head requires a fresh inspection.
+10. `done TSK-001` requires a passing verification run in this attempt and unchanged source. Dependents become eligible automatically. If a check fails, repair the code and `start` a fresh attempt before checking again; prior evidence remains available.
+11. `validate` verifies the journal and structural consistency. `export` prints a complete versioned journal including proposals, approvals, and evidence.
 
 ### Profiles and scope
 
@@ -83,7 +84,7 @@ The file adapter locks, compares the expected ledger head, writes and syncs a co
 
 Hash chaining detects edits without recomputing the chain. It is not a digital signature or protection against someone who controls the whole repository and rewrites all history. Keep the journal in version control and review changes. The core's approval identity is an attestation, not authenticated identity. The CLI supports local browser review and interactive terminal review. In either case the human operates the review surface. The browser session uses a private loopback URL and same-origin form navigation. A host that controls the reviewer’s OS or browser is outside this trust boundary.
 
-The local runner executes reviewed commands with the user's workspace permissions; it is not a security sandbox. It has a two-minute timeout and a 1 MiB output limit. A zero exit status proves only that the specified command succeeded; meaningful behavioral tests are part of the reviewed task. Evidence is bound to the task/specification and attempt, not to a cryptographic snapshot of every source file. Rerun checks after code changes. Repository-fingerprint binding and stronger execution isolation remain future work.
+The local runner launches one reviewed executable per command with literal arguments, a temporary home and a minimal environment. It limits each command to two minutes and 1 MiB of combined output. Commands still have the user's OS permissions. Inspect test code and package scripts, and use an isolated host for untrusted projects. A passing exit code is only as meaningful as the assertions behind it. The [architecture guide](architecture.md#trust-and-verification) describes source coverage and exclusions. Keep temporary test output outside the source tree. An abandoned `execution.lock` uses the same recovery procedure as `write.lock`.
 
 The packaged workspace review reads and writes the selected app’s journal through the same storage adapter as the CLI. The standalone Vite prototype keeps its demo journal in browser storage. The [planning skill](../apps/plugin/skills/jarvistark/SKILL.md) uses the packaged review for project decisions and dispatch.
 
@@ -98,6 +99,12 @@ fixture="$PWD/fixtures/freelancer-tracker"
 workspace="$(mktemp -d)"
 cli="$PWD/apps/cli/dist/main.js"
 jt() { node "$cli" --workspace "$workspace" "$@"; }
+# For this disposable example, inspect the source and status before the rerun.
+verify_fixture() {
+  local head
+  head="$(jt status | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).ledgerHead')"
+  jt verify "$1" --head "$head"
+}
 
 cp "$fixture"/*.test.mjs "$workspace/"
 cp "$fixture/tracker.initial.mjs" "$workspace/tracker.mjs"
@@ -116,6 +123,7 @@ jt approve TSK-001 TSK-002 --by "$USER"
 jt next  # TSK-001 and its implementation prompt.
 jt start TSK-001
 jt check TSK-001
+verify_fixture TSK-001
 jt done TSK-001
 jt next  # TSK-002 is now ready.
 jt start TSK-002
@@ -129,6 +137,7 @@ Apply the fixture's earnings implementation and retry. Each `jt` invocation is a
 cp "$fixture/tracker.complete.mjs" "$workspace/tracker.mjs"
 jt start TSK-002
 jt check TSK-002
+verify_fixture TSK-002
 jt done TSK-002
 jt validate
 jt status  # Both tasks are done. The earnings task retains its failed attempt.
@@ -147,6 +156,7 @@ jt check TSK-002  # Expected to fail the new rounding test.
 cp "$fixture/tracker.revised.mjs" "$workspace/tracker.mjs"
 jt start TSK-002
 jt check TSK-002
+verify_fixture TSK-002
 jt done TSK-002
 jt validate
 jt status

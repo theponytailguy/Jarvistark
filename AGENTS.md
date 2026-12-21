@@ -9,7 +9,7 @@ Jarvistark is a system of record for intent. It turns a rough software idea into
 3. A person reviews and accepts, rejects, or edits the proposed claims.
 4. Accepted claims are recorded in the ledger (append-only, hash-chained).
 5. You call `jarvistark next` to pull the next ready task with assembled context.
-6. You do the work and call `jarvistark done` with check evidence.
+6. Run `jarvistark check TASK_ID`. After inspecting the source, the verifier runs `jarvistark verify TASK_ID --head HEAD` using the inspected ledger head, then `jarvistark done TASK_ID`.
 7. If the work shows the specification is wrong, file a change request as a proposal — do not edit `.jarvistark/ledger/` or `docs/plan/` directly.
 
 ## Where truth lives

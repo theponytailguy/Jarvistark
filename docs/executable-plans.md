@@ -34,7 +34,7 @@ Invoke Jarvistark in Claude Code with `/jarvistark:jarvistark`, in Cursor with `
 
 The host reads `review --format json`, shows the relevant exact records and obtains an explicit decision. It writes the selected action, IDs, reviewer and `reviewedHead` to a scratch payload and invokes `record-review` through its permission controls. These events are labeled `host-attested`. A changed journal requires a fresh review. Human authorization depends on the host. The Claude plugin supplies a permission-request hook for this command. The terminal review path also remains available.
 
-Once approved work is requested, the host calls `next`, starts an eligible task and follows its compiled prompt in the current session. It records acceptance evidence with `check` and completion with `done`. Refresh existing generated documents before final validation.
+Once approved work is requested, the host calls `next`, starts an eligible task and follows its compiled prompt in the current session. Development uses `check`. After source inspection, verification uses `verify TASK_ID --head HEAD` with the inspected ledger head, followed by `done`. Refresh existing generated documents before final validation.
 
 ## Optional browser review
 
@@ -42,7 +42,7 @@ Open your app workspace and tell Codex “Use $jarvistark to plan and build a Co
 
 Enter your name and select the claims or tasks you want to approve. To request a change, leave the item pending and return to the conversation, or reject a claim with a reason. **Return to Codex** continues planning. Once the complete plan is approved, **Read the coding prompt** shows what the builder will receive. **Start next task** sends that task to the waiting Codex session.
 
-The CLI exposes the same handoff to a host. `review` opens a planning checkpoint. `review --build` also offers the next eligible task. The command stays open until the reviewer returns or requests the build. A build result contains the selected workspace, the exact prompt, and a `dispatchId`. The host calls `begin-build EVENT_ID` using the same CLI and workspace, implements the task, runs `check` and records completion with `done`. Only one consumer can begin that request. If the workspace changed, reopen review. An interrupted request can be recovered before pickup by reopening the build review. After pickup, `status` shows the attempt.
+The CLI exposes the same handoff to a host. `review` opens a planning checkpoint. `review --build` also offers the next eligible task. The command stays open until the reviewer returns or requests the build. A build result contains the selected workspace, the exact prompt, and a `dispatchId`. The host calls `begin-build EVENT_ID` using the same CLI and workspace, implements the task, runs `check` and passes the task to verification before `done`. Only one consumer can begin that request. If the workspace changed, reopen review. An interrupted request can be recovered before pickup by reopening the build review. After pickup, `status` shows the attempt.
 
 Browser approvals and rejections record the displayed ledger head. The build event records the reviewer, task revision, context fingerprint and prompt hash. `export` includes that event and the subsequent start with its dispatch ID. The command sends the private review address to the local OS browser. Review requires a browser supporting user-activated form navigation and Fetch Metadata on loopback. For a remote or headless host, interactive CLI review is also available.
 
@@ -68,4 +68,4 @@ jt prompt TSK-001 > "$sample_workspace/task-prompt.md"
 
 Give `task-prompt.md` to a fresh coding session in the sample workspace. It describes the inventory interface and tells the builder how to implement it, run `check`, and record completion. The supplied tests check stock changes, rejected inputs, detached results, corrupt storage, and persistence after reopening the inventory. This fixture exercises the inventory module stage of the Community Seed Library plan.
 
-The `jarvistark-prompts` skill connects planning to the compiler. Independent verification, recovery and delivery are the next slices in the [agent and skill plan](agent-and-skill-plan.md).
+The `jarvistark-prompts` skill connects planning to the compiler. See the [coordination protocol](../apps/plugin/skills/jarvistark/references/coordination.md) for verification, recovery and delivery.

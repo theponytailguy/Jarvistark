@@ -1,5 +1,9 @@
 import { spawn } from "node:child_process";
-import type { RunnerPort } from "@jarvistark/core";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { type RunnerPort, checkArguments } from "@jarvistark/core";
+import { workspaceHash } from "./source.js";
 
 /** Checks are commands reviewed as part of task approval, executed in the workspace.
  * This is a local runner, not a sandbox. CLI invocation is an explicit execution action. */
@@ -10,11 +14,41 @@ export class LocalRunner implements RunnerPort {
 		private maxBytes = 1024 * 1024,
 	) {}
 
-	run(command: string): Promise<{ exitCode: number; output: string; executedBy: string }> {
+	sourceHash() {
+		return workspaceHash(this.cwd);
+	}
+
+	async run(command: string) {
+		const [program, ...args] = checkArguments(command);
+		const home = await mkdtemp(join(tmpdir(), "jarvistark-check-"));
+		try {
+			const env: NodeJS.ProcessEnv = {
+				HOME: home,
+				USERPROFILE: home,
+				TMPDIR: home,
+				TEMP: home,
+				TMP: home,
+				CI: "true",
+			};
+			for (const name of ["PATH", "SystemRoot", "WINDIR", "PATHEXT", "LANG", "LC_ALL", "TZ"]) {
+				if (process.env[name]) env[name] = process.env[name];
+			}
+			return await this.execute(program, args, env);
+		} finally {
+			await rm(home, { recursive: true, force: true });
+		}
+	}
+
+	private execute(
+		program: string,
+		args: string[],
+		env: NodeJS.ProcessEnv,
+	): Promise<{ exitCode: number; output: string; executedBy: string }> {
 		return new Promise((resolve) => {
-			const child = spawn(command, {
+			const child = spawn(program, args, {
 				cwd: this.cwd,
-				shell: true,
+				shell: false,
+				env,
 				detached: process.platform !== "win32",
 				stdio: ["ignore", "pipe", "pipe"],
 			});
@@ -43,7 +77,7 @@ export class LocalRunner implements RunnerPort {
 				} catch {
 					/* Process may already have exited. */
 				}
-				// Detached descendants can keep these pipes open after the shell exits.
+				// Detached descendants can keep these pipes open after the parent exits.
 				child.stdout.destroy();
 				child.stderr.destroy();
 				finish(1);

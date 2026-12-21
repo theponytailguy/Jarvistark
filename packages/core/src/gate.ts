@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkArguments } from "./checks/command.js";
 import type { TaskState } from "./checks/schema.js";
 import { ClarificationQuestion, Intake } from "./claims/intake.js";
 import { type Claim, Claim as ClaimSchema } from "./claims/schema.js";
@@ -543,6 +544,7 @@ export class JarvistarkGate {
 
 	async proposeTask(raw: unknown, reviseId?: string, at = now()): Promise<WorkTask> {
 		const draft = TaskDraft.parse(raw);
+		for (const check of draft.checks) checkArguments(check.command);
 		unique(draft.needs, "task claim");
 		unique(draft.dependsOn, "dependency");
 		for (const item of draft.execution?.environment.prerequisites ?? []) {
@@ -1019,7 +1021,14 @@ export class JarvistarkGate {
 
 	async recordEvidence(id: string, raw: unknown) {
 		// Callers cannot promote their own report to runner-verified.
-		const input = CheckEvidence.omit({ attestation: true }).strict().parse(raw);
+		const input = CheckEvidence.omit({
+			attestation: true,
+			sourceHash: true,
+			phase: true,
+			runHead: true,
+		})
+			.strict()
+			.parse(raw);
 		const task = this.activeTask(id);
 		await this.saveEvidence(
 			id,
@@ -1028,38 +1037,93 @@ export class JarvistarkGate {
 		);
 	}
 
-	async runChecks(id: string) {
+	private passingSuite(task: WorkTask, phase: "development" | "verification") {
+		const evidence = required(task.attempts.at(-1)).evidence.slice(-task.checks.length);
+		const first = evidence[0];
+		for (const [index, check] of task.checks.entries()) {
+			const result = evidence[index];
+			if (
+				!result ||
+				result.checkId !== check.id ||
+				result.command !== check.command ||
+				result.exitCode !== 0 ||
+				result.attestation !== "runner-verified" ||
+				!result.runHead ||
+				result.runHead !== first.runHead ||
+				!result.sourceHash ||
+				result.sourceHash !== first.sourceHash ||
+				result.phase !== phase
+			)
+				throw new Error(
+					`Check ${check.id} needs passing runner-verified ${phase} evidence from this attempt. Run ${phase === "development" ? "check" : "verify"} again.`,
+				);
+		}
+		return required(first.sourceHash);
+	}
+
+	runChecks(id: string) {
+		return this.runSuite(id, "development");
+	}
+
+	async verifyChecks(id: string, reviewedHead: string) {
+		this.requireHead(reviewedHead);
+		return this.runSuite(id, "verification");
+	}
+
+	private async runSuite(id: string, phase: "development" | "verification") {
 		if (!this.runner) throw new Error("No trusted runner is configured");
 		const task = this.activeTask(id);
-		const attemptId = required(task.attempts.at(-1)).id;
+		const runHead = this.ledgerHead;
+		const expected = phase === "verification" ? this.passingSuite(task, "development") : undefined;
+		const sourceHash = await this.runner.sourceHash();
+		if (!sourceHash || (expected && sourceHash !== expected))
+			throw new Error(
+				"Source changed after development checks. Run check again before verification.",
+			);
+		// Publish one batch so interrupted or overlapping runs cannot combine results.
+		const data = clone(this.data);
+		const attempt = required(required(data.tasks.find((t) => t.id === id)).attempts.at(-1));
+		const events: EventInput[] = [];
 		for (const check of task.checks) {
 			this.activeTask(id);
+			this.requireHead(runHead);
 			const result = await this.runner.run(check.command);
-			await this.saveEvidence(
-				id,
-				{
+			const changed = sourceHash !== (await this.runner.sourceHash());
+			const at = now();
+			attempt.evidence.push(
+				CheckEvidence.parse({
 					...result,
 					checkId: check.id,
 					command: check.command,
-					at: now(),
+					at,
 					attestation: "runner-verified",
-				},
-				attemptId,
+					phase,
+					sourceHash,
+					runHead,
+					...(changed
+						? {
+								exitCode: 1,
+								output: `${result.output}\nWorkspace changed during the check. Restore source stability and retry.\n`,
+							}
+						: {}),
+				}),
 			);
+			events.push({ type: "check.recorded", task: id, by: result.executedBy, at });
+			if (changed) break;
 		}
+		this.activeTask(id);
+		this.requireHead(runHead);
+		await this.commit(data, events);
 		return required(this.getTasks().find((t) => t.id === id));
 	}
 
 	async done(id: string, at = now()) {
 		const current = this.activeTask(id);
-		const evidence = required(current.attempts.at(-1)).evidence;
-		for (const check of current.checks) {
-			const result = evidence.findLast((e) => e.checkId === check.id);
-			if (!result || result.exitCode !== 0 || result.attestation !== "runner-verified")
-				throw new Error(
-					`Check ${check.id} needs passing runner-verified evidence from this attempt`,
-				);
-		}
+		const head = this.ledgerHead;
+		const verified = this.passingSuite(current, "verification");
+		if (!this.runner || verified !== (await this.runner.sourceHash()))
+			throw new Error("Source changed after verification. Run check and verify again before done.");
+		this.requireHead(head);
 		const data = clone(this.data);
 		required(required(data.tasks.find((t) => t.id === id)).attempts.at(-1)).completedAt = at;
 		await this.commit(data, [{ type: "task.completed", task: id, at }]);

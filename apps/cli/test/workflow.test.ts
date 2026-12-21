@@ -60,6 +60,8 @@ describe("freelancer tracker CLI journey", () => {
 		expect(command("start", "TSK-001").status).toBe(0);
 		expect(command("done", "TSK-001").status).toBe(1);
 		expect(command("check", "TSK-001").status).toBe(0);
+		expect(command("done", "TSK-001").status).toBe(1);
+		expect(command("verify", "TSK-001", "--head", status().ledgerHead).status).toBe(0);
 		expect(command("done", "TSK-001").status).toBe(0);
 		expect(command("start", "TSK-002").status).toBe(0);
 		expect(command("check", "TSK-002").status).toBe(1);
@@ -68,6 +70,8 @@ describe("freelancer tracker CLI journey", () => {
 		await copyFile(resolve(fixture, "tracker.complete.mjs"), resolve(dir, "tracker.mjs"));
 		expect(command("start", "TSK-002").status).toBe(0);
 		expect(command("check", "TSK-002").status).toBe(0);
+		expect(command("done", "TSK-002").status).toBe(1);
+		expect(command("verify", "TSK-002", "--head", status().ledgerHead).status).toBe(0);
 		expect(command("done", "TSK-002").status).toBe(0);
 		expect(status().tasks.every((t: { state: string }) => t.state === "done")).toBe(true);
 		expect(status().tasks[1].attempts[0].evidence[0].output).toContain("Not implemented");
@@ -81,6 +85,8 @@ describe("freelancer tracker CLI journey", () => {
 		await copyFile(resolve(fixture, "tracker.revised.mjs"), resolve(dir, "tracker.mjs"));
 		expect(command("start", "TSK-002").status).toBe(0);
 		expect(command("check", "TSK-002").status).toBe(0);
+		expect(command("done", "TSK-002").status).toBe(1);
+		expect(command("verify", "TSK-002", "--head", status().ledgerHead).status).toBe(0);
 		expect(command("done", "TSK-002").status).toBe(0);
 		expect(command("validate").status).toBe(0);
 		expect(status().tasks[1].attempts).toHaveLength(4);

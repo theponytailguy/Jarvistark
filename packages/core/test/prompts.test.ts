@@ -131,7 +131,10 @@ describe("executable plan and prompt contract", () => {
 	it("keeps legacy approvals and completion fingerprints valid", async () => {
 		const { execution: _execution, ...legacyDraft } = draft;
 		const { gate, storage, task } = await setup(
-			{ run: async () => ({ exitCode: 0, output: "ok", executedBy: "fixture" }) },
+			{
+				sourceHash: async () => "source-v1",
+				run: async () => ({ exitCode: 0, output: "ok", executedBy: "fixture" }),
+			},
 			legacyDraft,
 		);
 		const definition = {
@@ -145,6 +148,7 @@ describe("executable plan and prompt contract", () => {
 		expect(gate.getTasks()[0].approval?.hash).toBe(contentHash(canonicalJson(definition)));
 		await gate.startTask(task.id);
 		await gate.runChecks(task.id);
+		await gate.verifyChecks(task.id, gate.ledgerHead);
 		await gate.done(task.id);
 		const reopened = await JarvistarkGate.create(storage);
 		expect(reopened.getTasks()[0].state).toBe("done");
@@ -234,11 +238,13 @@ describe("executable plan and prompt contract", () => {
 
 	it("invalidates approval and old evidence after execution context is revised", async () => {
 		const { gate, storage, task } = await setup({
+			sourceHash: async () => "source-v1",
 			run: async () => ({ exitCode: 0, output: "ok", executedBy: "fixture" }),
 		});
 		const old = gate.compilePrompt(task.id);
 		await gate.startTask(task.id);
 		await gate.runChecks(task.id);
+		await gate.verifyChecks(task.id, gate.ledgerHead);
 		await gate.done(task.id);
 		await gate.proposeTask(
 			{ ...draft, execution: { ...draft.execution, outcome: "Revised inventory outcome" } },
@@ -257,6 +263,7 @@ describe("executable plan and prompt contract", () => {
 	it("uses recorded failures for repair and the current attempt for resume", async () => {
 		const output = `${"x".repeat(40000)}\nError: insufficient stock`;
 		const { gate, task } = await setup({
+			sourceHash: async () => "source-v1",
 			run: async () => ({ exitCode: 1, output, executedBy: "fixture" }),
 		});
 		expect(() => gate.compilePrompt(task.id, { kind: "repair" })).toThrow("failed attempt");

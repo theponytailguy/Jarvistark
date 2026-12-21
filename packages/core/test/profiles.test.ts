@@ -22,6 +22,7 @@ describe("reviewed profile scope", () => {
 	it("blocks approval and execution until scope fits, preserves reviews across reloads", async () => {
 		const storage = new InMemoryStorage();
 		let gate = await JarvistarkGate.create(storage, {
+			sourceHash: async () => "source-v1",
 			run: async () => ({ exitCode: 0, output: "passed", executedBy: "test-runner" }),
 		});
 		await gate.recordIntake("Track seed packets.", undefined, profile);
@@ -54,6 +55,7 @@ describe("reviewed profile scope", () => {
 		await gate.approveTask("TSK-001", "reviewer");
 		await gate.startTask("TSK-001");
 		await gate.runChecks("TSK-001");
+		await gate.verifyChecks("TSK-001", gate.ledgerHead);
 		await gate.done("TSK-001");
 		gate = await JarvistarkGate.create(storage);
 		expect((await gate.validate()).valid).toBe(true);

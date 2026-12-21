@@ -46,6 +46,25 @@ export class FileStorage implements StoragePort {
 		}
 	}
 
+	/** Serialise actual check processes as well as the later journal transaction. */
+	async withExecutionLock<T>(work: () => Promise<T>): Promise<T> {
+		const path = join(this.directory, "execution.lock");
+		const lock = await open(path, "wx", 0o600).catch((error) => {
+			if ((error as NodeJS.ErrnoException).code === "EEXIST")
+				throw new Error(
+					"Another check or verification is active. If it crashed, inspect execution.lock before recovery.",
+				);
+			throw error;
+		});
+		try {
+			await lock.writeFile(JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
+			return await work();
+		} finally {
+			await lock.close();
+			await unlink(path);
+		}
+	}
+
 	async readEvents(): Promise<LedgerEvent[]> {
 		const path = join(this.directory, "events.ndjson");
 		await this.assertRegular(path);

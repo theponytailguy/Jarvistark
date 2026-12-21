@@ -265,6 +265,11 @@ export function createAgentHandoff(
 			"Use the supplied workspace and CLI invocation. Return this assignment to the coordinator without spawning additional workers.",
 			"Leave human decisions to the coordinator and reviewer. Regenerate the same role's handoff before acting on a saved packet and compare task revision, context fingerprint and attempt.",
 			agent.instructions,
+			...(role === "verifier" && task?.state === "in-progress"
+				? [
+						`Use this packet's ledgerHead for verification: ${gate.ledgerHead}. If it changes, obtain a new packet and inspect again.`,
+					]
+				: []),
 			...(options.brief === undefined
 				? []
 				: [

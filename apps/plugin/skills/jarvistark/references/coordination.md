@@ -46,7 +46,7 @@ If verification finds an implementation defect, pass the finding and current han
 
 On interruption, inspect `status` before dispatching again. A current active attempt is resumed. A failed attempt needs a fresh start. A stale task requires reviewed inputs and a current handoff. A recorded complete task unlocks eligible dependents. Never dispatch a second builder against a worker that is still writing.
 
-An interrupted active attempt with passing development checks can go directly to a fresh verifier after inspecting the implementation and confirming the builder has stopped. The verifier reruns the checks against the current source before completing it.
+An interrupted active attempt with passing development checks can go directly to a fresh verifier after inspecting the implementation and confirming the builder has stopped. The verifier runs `verify TASK_ID --head HEAD` with the inspected packet’s `ledgerHead` and records `done` only on success. If verification already passed before interruption, inspect the current evidence and source before `done`. Repeating verification requires a fresh `check` first.
 
 If the host cannot spawn workers, use the same skills sequentially and state that verification used the current agent's context. The coordinator can provide portable handoffs for a separate user-launched session. Independent verification requires a distinct worker context.
 

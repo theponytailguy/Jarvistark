@@ -175,14 +175,21 @@ export function renderTaskPrompt(
 			lines.push(
 				"Inspect the repository context, implement the outcome, and create tests that assert the required behavior.",
 			);
-		lines.push(
-			options.completion === "verifier"
-				? `Run ${cli} check ${task.id}, then return the task and current attempt to the independent verifier for acceptance and completion.`
-				: `Run ${cli} check ${task.id}. After all recorded checks pass, run ${cli} done ${task.id}.`,
-		);
-		lines.push(
-			"If a check fails, fix the implementation and start a fresh attempt before rechecking. Rerun checks after code changes.",
-		);
+		if (kind !== "verification") {
+			lines.push(
+				`Run ${cli} check ${task.id} for development evidence. Repair failures in a fresh attempt. Rerun checks after source changes.`,
+			);
+		}
+		if (options.completion === "verifier") {
+			lines.push(
+				"Stop editing and return the task and current attempt to the independent verifier for acceptance and completion.",
+			);
+		} else {
+			lines.push(
+				`After passing development checks, inspect the current source and tests without editing. Run ${cli} verify ${task.id} --head HEAD using the ledgerHead from the inspected handoff or status. A stale head requires a fresh inspection.`,
+				`Only after verification and inspection pass, run ${cli} done ${task.id}. Return defects to the builder for repair.`,
+			);
+		}
 	}
 	lines.push(
 		"If scope or design must change, submit a proposal and review the affected task before continuing.",

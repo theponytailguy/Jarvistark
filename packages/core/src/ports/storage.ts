@@ -15,5 +15,7 @@ export interface StoragePort {
 
 /** Trusted execution capability supplied by the shell, never proposal JSON. */
 export interface RunnerPort {
+	/** Stable digest of the workspace inputs, including untracked source and tests. */
+	sourceHash(): Promise<string>;
 	run(command: string): Promise<{ exitCode: number; output: string; executedBy: string }>;
 }

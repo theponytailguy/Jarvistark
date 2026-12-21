@@ -1,5 +1,8 @@
 {
 	"name": "jarvistark-local",
+	"metadata": {
+		"description": "Reviewed project planning, implementation and verification in Claude Code."
+	},
 	"owner": { "name": "Jarvistark" },
 	"plugins": [
 		{

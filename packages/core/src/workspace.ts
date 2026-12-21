@@ -27,6 +27,10 @@ export const CheckEvidence = z
 		exitCode: z.number().int(),
 		at: z.string().datetime(),
 		attestation: z.enum(["self-reported", "runner-verified"]),
+		// Optional on read for pre-0.4 journals. Required for new completions.
+		sourceHash: z.string().min(1).optional(),
+		phase: z.enum(["development", "verification"]).optional(),
+		runHead: z.string().min(1).optional(),
 	})
 	.strict();
 export type CheckEvidence = z.infer<typeof CheckEvidence>;

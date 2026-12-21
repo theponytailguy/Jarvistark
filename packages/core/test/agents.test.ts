@@ -13,6 +13,7 @@ const draft = JSON.parse(readFileSync(new URL("inventory.task.json", fixture), "
 async function setup(taskDraft = draft) {
 	const storage = new InMemoryStorage();
 	const gate = await JarvistarkGate.create(storage, {
+		sourceHash: async () => "source-v1",
 		run: async () => ({ exitCode: 0, output: "Behavior checked", executedBy: "fixture-runner" }),
 	});
 	await gate.recordIntake(readFileSync(new URL("idea.txt", fixture), "utf8"));
@@ -22,7 +23,7 @@ async function setup(taskDraft = draft) {
 	return { gate, storage };
 }
 
-it("creates read-only versioned worker context and preserves direct CLI completion", async () => {
+it("creates read-only versioned worker context and guides CLI completion through verification", async () => {
 	const { gate, storage } = await setup();
 	expect(() => createAgentHandoff(gate, "builder", "TSK-001")).toThrow("awaits approval");
 	await gate.approveTask("TSK-001", "reviewer");
@@ -56,6 +57,7 @@ it("hands implemented attempts to verification and keeps completion evidence gat
 	expect(packet.skill).toBe("jarvistark-verification");
 	await expect(gate.done("TSK-001")).rejects.toThrow("runner-verified");
 	await gate.runChecks("TSK-001");
+	await gate.verifyChecks("TSK-001", gate.ledgerHead);
 	await gate.done("TSK-001");
 	expect(() => createAgentHandoff(gate, "builder", "TSK-001")).toThrow("unfinished");
 	expect(createAgentHandoff(gate, "verifier", "TSK-001").attemptId).toBe(1);
@@ -144,6 +146,7 @@ it("keeps the logic specialist on approved implementation scope and independent 
 	expect(packet.prompt).not.toContain("jarvistark done TSK-001");
 	await gate.startTask("TSK-001");
 	await gate.runChecks("TSK-001");
+	await gate.verifyChecks("TSK-001", gate.ledgerHead);
 	await gate.done("TSK-001");
 	expect(() => createAgentHandoff(gate, "logic-improver", "TSK-001")).toThrow("unfinished");
 });

@@ -12,6 +12,7 @@ await mkdir(dist, { recursive: true });
 const staging = await mkdtemp(join(dist, "jarvistark-portable-"));
 try {
 	await cp(join(dist, "jarvistark-claude/plugins/jarvistark"), staging, { recursive: true });
+	await cp(join(repo, "apps/plugin/README.md"), join(staging, "README.md"));
 	await rm(destination, { recursive: true, force: true });
 	await rename(staging, destination);
 } finally {

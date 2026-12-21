@@ -5,6 +5,7 @@ describe("deterministic plan documents", () => {
 	it("preserves reviewed scope, design, checks and evidence across restarts", async () => {
 		const storage = new InMemoryStorage();
 		const gate = await JarvistarkGate.create(storage, {
+			sourceHash: async () => "source-v1",
 			run: async () => ({
 				exitCode: 0,
 				output: "ownership tests passed",
@@ -68,6 +69,7 @@ describe("deterministic plan documents", () => {
 		await gate.approveTask(task.id, "fixture-reviewer");
 		await gate.startTask(task.id);
 		await gate.runChecks(task.id);
+		await gate.verifyChecks(task.id, gate.ledgerHead);
 		await gate.done(task.id);
 		const documents = renderPlanDocuments(gate);
 		expect(documents).toEqual(renderPlanDocuments(await JarvistarkGate.create(storage)));
