@@ -1,3 +1,0 @@
-172ad522160f714ad9e604e728e9923410c859e650c781620a1a873b14141aa2  jarvistark-codex-0.5.0.tar.gz
-3c69fce6b03fe4c83aeac9696c2fd2665c2f85cf786070cee5ceaf7f78feecd8  jarvistark-claude-0.5.0.tar.gz
-242fd9904231dda60a7cad300b32e15974fa8b4e6a6e687495984dcd07ac55c1  jarvistark-portable-0.5.0.tar.gz

@@ -1,7 +1,0 @@
-{
-	"payments": false,
-	"multiple-user-roles": true,
-	"third-party-api-integrations": false,
-	"real-time": false,
-	"notifications": true
-}
