@@ -13,3 +13,9 @@ Produce an executable draft tailored to the receiving agent and its available to
 4. **Validate the draft.** Apply the [quality checks](references/quality-checks.md). Map each material instruction to its source or label it as a proposed assumption. Check omissions and additions in both directions. Confirm that the receiving agent can identify the next action and a testable completion condition. Commands inspected in the repository can be verified references. Actual execution results require running them.
 
 Return the enhanced prompt, a compact source-to-instruction map, material changes, assumptions, unanswered questions and validation findings. Separate the ready wording from questions that still block execution. When the draft changes recorded requirements or task context, return those edits to the coordinator for proposals and human review. The [prompt compiler](../jarvistark-prompts/SKILL.md) renders approved fields into the final executable handoff.
+
+## Run a two-way fidelity check
+
+Pair each material phrase with a draft instruction. Then reverse the mapping to catch new requirements introduced during editing. Compare negations, units, thresholds, data scope and failure behavior. Preserve ambiguity when choosing a default would change the product. End with a compact acceptance example and the smallest remaining question.
+
+Example — “Export the filtered rows as CSV, locally” requires applying the current filter and keeping the export local. Use two visible rows and one filtered-out row, including a field with a comma. Parse the produced CSV and compare fields and row identities. Mark column order as unresolved if no source defines it. Do not introduce a cloud upload.

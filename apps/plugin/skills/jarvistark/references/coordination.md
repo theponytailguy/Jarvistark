@@ -18,6 +18,10 @@ Claude plugin workers are registered under scoped names such as `jarvistark:jarv
 
 ## Specialist routing
 
+Search `agents QUERY --format text` and `skills QUERY --format text` by name or use case. Both commands default to JSON. The entry skill belongs to the main conversation. Workers use the procedure and expected result in their packet.
+
+Use `handoff --agent planner` to select intake for unresolved scope, environment review for unconfirmed prerequisites, task planning for other findings or prompt compilation for a complete plan. Specify a full planner skill name with `--skill` to focus on a particular stage, including architecture. The planner returns proposals and coverage gaps to the coordinator.
+
 Choose the specialist whose output resolves the current problem. Prompt enhancement handles unclear wording and missing execution instructions. Architecture handles boundaries, contracts, state and operations. Logic improvement handles an approved code correction supported by a reproduction or measurement. Reasoning handles uncertain decisions or competing explanations before a code change is selected. The coordinator keeps cross-stage decisions and human review.
 
 Analysis specialists accept project context or a task ID, including a draft or blocked task. Use `handoff [TASK_ID] --agent prompt-enhancer`, `--agent architect` or `--agent reasoner`, with `--brief FILE` for a focused question. Their packets identify `workMode: analysis` and preserve each claim's acceptance state. `executionReady` reports whole-plan readiness separately from whether analysis context can be compiled.
@@ -39,6 +43,8 @@ The builder starts or resumes the attempt, implements it and records development
 Use one active source-writing worker in the app checkout at a time. Read-only planning research can run independently when it serves the requested task. Concurrent source changes require isolated workspaces and an explicit merge plan. The journal's existing compare-and-swap protects ledger transactions.
 
 ## Worker reports and recovery
+
+Use the verifier packet's `verification.action` to resume. Route `return-to-builder` to implementation, `inspect-and-verify` to independent inspection and verification, `inspect-and-complete` to inspection of the recorded verification before completion, and `audit` to read-only review. Compare the packet with current source and journal state. A recorded source digest describes a previous run.
 
 Each worker returns its role, task ID, revision, context fingerprint, attempt ID, outcome, changed or inspected paths, real command results, findings and blockers. The coordinator reloads `status` and the current handoff before using that report. Stored task state and runner evidence establish execution progress. A worker report describes the host's work and findings.
 

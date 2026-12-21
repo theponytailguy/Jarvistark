@@ -4,23 +4,23 @@ Jarvistark is an extension for coding agents. Install it in Claude Code, Cursor,
 
 The host agent provides the model and coding tools. Jarvistark provides portable skills and a local deterministic engine. Project history lives in `.jarvistark/ledger/events.ndjson` so work can resume across sessions and supported hosts.
 
-## Download v0.4.0
+## Download v0.5.0
 
 Choose one package and extract it with hidden directories intact. Node.js 22 or newer is required.
 
 | Host | Download | Extracted directory |
 | --- | --- | --- |
-| Codex | [Codex marketplace](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-codex-0.4.0.tar.gz) | `jarvistark-codex` |
-| Claude Code | [Claude Code marketplace](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-claude-0.4.0.tar.gz) | `jarvistark-claude` |
-| Cursor and compatible hosts | [Portable runtime](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-portable-0.4.0.tar.gz) | `jarvistark` |
+| Codex | [Codex marketplace](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-codex-0.5.0.tar.gz) | `jarvistark-codex` |
+| Claude Code | [Claude Code marketplace](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-claude-0.5.0.tar.gz) | `jarvistark-claude` |
+| Cursor and compatible hosts | [Portable runtime](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-portable-0.5.0.tar.gz) | `jarvistark` |
 
-Keep the extracted directory in a stable location. Use its absolute path in place of the corresponding `dist` folder in the [installation guide](apps/plugin/README.md). See the [checksums](releases/SHA256SUMS-0.4.0.txt) and [upgrade notes](releases/v0.4.0.md).
+Keep the extracted directory in a stable location. Use its absolute path in place of the corresponding `dist` folder in the [installation guide](apps/plugin/README.md). See the [checksums](releases/SHA256SUMS-0.5.0.txt) and [upgrade notes](releases/v0.5.0.md).
 
 The builder runs `check TASK_ID`. After inspection the verifier runs `verify TASK_ID --head HEAD` using the inspected packet’s `ledgerHead`, followed by `done TASK_ID`. Both runs must pass against the same workspace files. The host provides separate workers where supported. Review commands and scripts before approval. They run with your operating system permissions.
 
 ## Agents and skills
 
-The main conversation coordinates seven agent roles and twelve skills.
+The main conversation coordinates [seven agents and twelve skills](docs/agents-and-skills.md). The guide maps each role and skill to a practical use case and its expected output. Search before project setup with `agents retry --format text` or `skills verification --format text`.
 
 | Agent | Responsibilities |
 | --- | --- |
@@ -105,7 +105,7 @@ Host discovery and approval controls vary. The [installation guide](apps/plugin/
 
 Native chat review uses `review --format json` to pin the displayed content to its ledger head. After the person's explicit decision, the host runs `record-review decision.json` through its permission controls. These decisions are labeled `host-attested`. The engine verifies the head and proposal state. The host enforces human authorization. Interactive terminal and optional local browser review are also supported.
 
-Use `agents` to inspect the catalog and `handoff TASK_ID --agent builder` or `--agent verifier` for a versioned worker packet. Planning handoffs use `handoff --agent planner`. The host provides worker lifecycle and permission controls. Hosts without worker support can run the skills sequentially and report the verification context used. See [the guided workflow](docs/guided-workflow.md), [executable plans](docs/executable-plans.md) and [architecture](docs/architecture.md).
+Use `agents` and `skills` to inspect the catalog and `handoff TASK_ID --agent builder` or `--agent verifier` for a versioned worker packet. Planning handoffs use `handoff --agent planner`. The host provides worker lifecycle and permission controls. Hosts without worker support can run the skills sequentially and report the verification context used. See [the guided workflow](docs/guided-workflow.md), [executable plans](docs/executable-plans.md) and [architecture](docs/architecture.md).
 
 For focused analysis, use `handoff [TASK_ID] --agent prompt-enhancer`, `--agent architect` or `--agent reasoner`, with `--brief FILE` for the assignment. These specialists can inspect draft or blocked plans and preserve proposal states. Their packets report whole-plan readiness separately as `executionReady`. Use `handoff TASK_ID --agent logic-improver` for an approved code correction, followed by independent verification. Skills can also analyze supplied prompts, designs or code without initializing a project.
 

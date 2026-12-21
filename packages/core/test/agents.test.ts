@@ -6,6 +6,7 @@ import {
 	contentHash,
 	createAgentHandoff,
 	getAgentCatalog,
+	getSkillCatalog,
 } from "../src/index.js";
 
 const fixture = new URL("../../../fixtures/community-seed-library/", import.meta.url);
@@ -55,12 +56,33 @@ it("hands implemented attempts to verification and keeps completion evidence gat
 	const packet = createAgentHandoff(gate, "verifier", "TSK-001");
 	expect(packet.attemptId).toBe(1);
 	expect(packet.skill).toBe("jarvistark-verification");
+	expect(packet.verification?.action).toBe("return-to-builder");
+	expect(packet.prompt).not.toMatch(/jarvistark (start|verify|done) TSK-001/);
 	await expect(gate.done("TSK-001")).rejects.toThrow("runner-verified");
 	await gate.runChecks("TSK-001");
-	await gate.verifyChecks("TSK-001", gate.ledgerHead);
+	const inspect = createAgentHandoff(gate, "verifier", "TSK-001");
+	expect(inspect.verification).toMatchObject({
+		action: "inspect-and-verify",
+		evidencePhase: "development",
+		sourceHash: "source-v1",
+	});
+	expect(inspect.prompt).toContain(`jarvistark verify TSK-001 --head ${gate.ledgerHead}`);
+	await gate.verifyChecks("TSK-001", inspect.ledgerHead);
+	const resume = createAgentHandoff(gate, "verifier", "TSK-001");
+	expect(resume.verification).toMatchObject({
+		action: "inspect-and-complete",
+		evidencePhase: "verification",
+		sourceHash: "source-v1",
+	});
+	expect(resume.prompt).not.toContain("jarvistark verify TSK-001");
+	expect(resume.prompt).toContain("jarvistark done TSK-001");
+	expect(resume.prompt).toContain("jarvistark validate");
 	await gate.done("TSK-001");
 	expect(() => createAgentHandoff(gate, "builder", "TSK-001")).toThrow("unfinished");
-	expect(createAgentHandoff(gate, "verifier", "TSK-001").attemptId).toBe(1);
+	const audit = createAgentHandoff(gate, "verifier", "TSK-001");
+	expect(audit.attemptId).toBe(1);
+	expect(audit.verification?.action).toBe("audit");
+	expect(audit.prompt).not.toMatch(/jarvistark (start|verify|done) TSK-001/);
 });
 
 it("routes planning and delivery while declining incomplete or mismatched worker assignments", async () => {
@@ -143,6 +165,9 @@ it("keeps the logic specialist on approved implementation scope and independent 
 	const packet = createAgentHandoff(gate, "logic-improver", "TSK-001");
 	expect(packet.workMode).toBe("implementation");
 	expect(packet.skill).toBe("jarvistark-logic-improvement");
+	expect(() => createAgentHandoff(gate, "logic-improver", "TSK-001", { kind: "delivery" })).toThrow(
+		"Only a builder",
+	);
 	expect(packet.prompt).not.toContain("jarvistark done TSK-001");
 	await gate.startTask("TSK-001");
 	await gate.runChecks("TSK-001");
@@ -166,6 +191,10 @@ it("preserves repair and resume context across independent worker handoffs", asy
 	const repair = createAgentHandoff(gate, "builder", "TSK-001");
 	expect(repair.kind).toBe("repair");
 	expect(repair.prompt).toContain("Restart lost the saved inventory");
+	const verifier = createAgentHandoff(gate, "verifier", "TSK-001");
+	expect(verifier.verification?.action).toBe("return-to-builder");
+	expect(verifier.prompt).toContain("Return this task to the builder");
+	expect(verifier.prompt).not.toMatch(/jarvistark (start|verify|done) TSK-001/);
 	await gate.startTask("TSK-001");
 	const reopened = await JarvistarkGate.create(storage);
 	expect(createAgentHandoff(reopened, "builder", "TSK-001").kind).toBe("resume");
@@ -173,4 +202,62 @@ it("preserves repair and resume context across independent worker handoffs", asy
 	expect(reopened.getTasks()[0].attempts[0].evidence[0].output).toBe(
 		"Restart lost the saved inventory",
 	);
+});
+
+it("chooses planner skills from project state and keeps execution out of planning", async () => {
+	const empty = await JarvistarkGate.create(new InMemoryStorage());
+	await empty.recordIntake("Track stock");
+	expect(createAgentHandoff(empty, "planner").skill).toBe("jarvistark-intake");
+	const { gate } = await setup();
+	expect(createAgentHandoff(gate, "planner").skill).toBe("jarvistark-environment");
+	const ready = structuredClone(draft);
+	ready.execution.environment.prerequisites[0].status = "installed";
+	const { gate: configured } = await setup(ready);
+	expect(createAgentHandoff(configured, "planner").skill).toBe("jarvistark-task-planning");
+	await configured.approveTask("TSK-001", "reviewer");
+	const head = configured.ledgerHead;
+	const packet = createAgentHandoff(configured, "planner");
+	expect(packet.skill).toBe("jarvistark-prompts");
+	expect(packet.prompt).toContain('"coverage"');
+	expect(packet.prompt).not.toContain("Use jarvistark next");
+	for (const skill of getSkillCatalog().filter((s) => s.roles.includes("planner"))) {
+		const assignment = createAgentHandoff(configured, "planner", undefined, { skill: skill.name });
+		expect(assignment.skill).toBe(skill.name);
+		expect(assignment.prompt).toContain(skill.method);
+		expect(assignment.prompt).toContain(skill.output);
+	}
+	expect(() =>
+		createAgentHandoff(configured, "planner", undefined, { skill: "jarvistark-implementation" }),
+	).toThrow("planner skill");
+	expect(() =>
+		createAgentHandoff(configured, "builder", "TSK-001", { skill: "jarvistark-implementation" }),
+	).toThrow("planner skill");
+	expect(configured.ledgerHead).toBe(head);
+});
+
+it("rejects self-reported success and references long logs without embedding them in advisory work", async () => {
+	const { gate } = await setup();
+	await gate.approveTask("TSK-001", "reviewer");
+	await gate.startTask("TSK-001");
+	const { id, command } = gate.getTasks()[0].checks[0];
+	const output = "x".repeat(50000);
+	await gate.recordEvidence("TSK-001", {
+		checkId: id,
+		command,
+		executedBy: "builder",
+		output,
+		exitCode: 0,
+		at: new Date().toISOString(),
+	});
+	const verifier = createAgentHandoff(gate, "verifier", "TSK-001");
+	expect(verifier.verification).toEqual({ action: "return-to-builder", checkId: id });
+	expect(verifier.prompt).not.toMatch(/jarvistark (start|verify|done) TSK-001/);
+	for (const role of ["planner", "architect", "reasoner", "prompt-enhancer"]) {
+		const packet = createAgentHandoff(gate, role, role === "planner" ? undefined : "TSK-001", {
+			sizeBudget: 16000,
+		});
+		expect(packet.prompt).toContain(contentHash(output));
+		expect(packet.prompt).not.toContain("x".repeat(100));
+	}
+	expect(gate.getTasks()[0].attempts[0].evidence[0].output).toBe(output);
 });

@@ -14,3 +14,9 @@ Use the [verified CLI](../jarvistark/references/cli.md) and the approved task's 
 5. **Return for independent verification.** Stop writing and report task revision, fingerprint, attempt ID, baseline evidence, root cause, changed files, behavior changes, actual test results and remaining risks. The verifier inspects the correction and reruns acceptance checks before completion. A failing recorded check needs a fresh attempt for repair.
 
 Choose reasoning techniques that fit the defect. Avoid substituting shorter code for verified behavior. Keep optimizations tied to an observed requirement or bottleneck. The coordinator owns human decisions and further delegation.
+
+## Minimize and replay the failing sequence
+
+Reduce the trace until removing another event makes the defect disappear. Use an independent model, a small exhaustive input set or a trusted reference result as the comparison. Reproduce the old failure before reporting a fix. For performance claims, use the same workload, data size and runtime, report the sample count and variation, and compare correctness too.
+
+Example — With five available units, reserve two under request R. Retry R with the same input. One successful reservation must leave three units, one receipt and one recorded mutation. A different quantity for R must follow the reviewed conflict policy. Check both balance and receipt after restart if persistence is in scope.

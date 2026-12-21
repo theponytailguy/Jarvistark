@@ -16,3 +16,13 @@ Act as the coordinator. Use the host's subagent tools and [specialist routing](r
 7. **Deliver when requested.** Use the [delivery skill](../jarvistark-delivery/SKILL.md) for the reviewed preview or deployment task. A builder performs authorized target actions and a verifier checks the actual target before completion.
 
 Present reviews in the coding agent's conversation. The CLI records approval through the host's permission boundary or a human-operated terminal. The [local browser review](references/cli.md#optional-browser-review) is available when the person prefers that surface. Read `status` after every review to identify what they accepted, rejected or left pending.
+
+## Routing and recovery
+
+Run `skills --format text` for the catalog or `agents "retry" --format text` to find relevant roles. A skill gives a procedure. The coordinator owns selection, permission checks and review.
+
+- For a planner assignment, use `handoff --agent planner`. Read its `skill`, `missing` and `executionReady`. To focus on a specific stage use a listed planner skill, for example `--skill jarvistark-architecture`. A planning handoff never grants execution authority.
+- For an interrupted build, compare the packet's `ledgerHead`, revision, context hash and attempt with fresh state. Discard stale packets. Keep scratch briefs outside the workspace so they do not change source evidence.
+- If the builder stopped, inspect the verifier packet's `verification.action`. Route `return-to-builder` to implementation, `inspect-and-verify` or `inspect-and-complete` to the verifier and `audit` to read-only review. Follow the [recovery procedure](references/coordination.md#worker-reports-and-recovery) when the host cannot isolate workers.
+
+Example — If development passed and the session ended before verification, send the existing attempt to the verifier. Starting the task again would discard the continuation point.

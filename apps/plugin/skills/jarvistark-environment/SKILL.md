@@ -12,3 +12,9 @@ Inspect the user's project without changing it. Explain what they can use now, w
 5. **Hand off constraints.** Summarize the evidence-backed constraints, existing stack, and open decisions for architecture. In discovery, avoid turning a suggested stack or a local machine limitation into an approved project requirement. After architecture is approved, revisit affected entries and give exact setup steps for the selected stack. Return the structured handoff to the caller. If it needs a file, use a supplied output path or a scratch location and return the path. Keep the report outside the canonical ledger and generated plan directories.
 
 When using this skill within the Jarvistark workflow, pass the resulting discovery handoff to architecture planning before proposing stack decisions. It can also be invoked independently to answer a user's setup question.
+
+## Reconcile conflicting evidence
+
+Apply the [handoff format](references/handoff.md) to one target at a time. For a mismatch, record the manifest path and required range, the resolved executable and observed version, the failing operation and the smallest repeatable probe. Check the execution environment too. Jarvistark runs acceptance commands with a temporary home and a restricted environment. A successful interactive check can depend on configuration unavailable to the runner.
+
+Example — A project requires Node 22 or later. A local Node 24 probe confirms local compatibility. If CI runs Node 20, report that target as incompatible and propose a CI version change with a repeatable version check. Never include credential values in the report.

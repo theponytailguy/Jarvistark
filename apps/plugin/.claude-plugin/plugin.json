@@ -1,6 +1,6 @@
 {
 	"name": "jarvistark",
-	"version": "0.4.0",
+	"version": "0.5.0",
 	"description": "Turn an app idea into reviewed requirements, architecture and tasks, then implement with recorded check evidence.",
 	"author": { "name": "Jarvistark" },
 	"license": "Apache-2.0"

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { checkArguments } from "./checks/command.js";
 import type { TaskState } from "./checks/schema.js";
+import { inspectSuite } from "./checks/suite.js";
 import { ClarificationQuestion, Intake } from "./claims/intake.js";
 import { type Claim, Claim as ClaimSchema } from "./claims/schema.js";
 import { executionIssues } from "./context/execution.js";
@@ -803,6 +804,7 @@ export class JarvistarkGate {
 			options,
 			dispatchId,
 			this.data.intake?.profile,
+			this.ledgerHead,
 		);
 	}
 
@@ -1038,27 +1040,12 @@ export class JarvistarkGate {
 	}
 
 	private passingSuite(task: WorkTask, phase: "development" | "verification") {
-		const evidence = required(task.attempts.at(-1)).evidence.slice(-task.checks.length);
-		const first = evidence[0];
-		for (const [index, check] of task.checks.entries()) {
-			const result = evidence[index];
-			if (
-				!result ||
-				result.checkId !== check.id ||
-				result.command !== check.command ||
-				result.exitCode !== 0 ||
-				result.attestation !== "runner-verified" ||
-				!result.runHead ||
-				result.runHead !== first.runHead ||
-				!result.sourceHash ||
-				result.sourceHash !== first.sourceHash ||
-				result.phase !== phase
-			)
-				throw new Error(
-					`Check ${check.id} needs passing runner-verified ${phase} evidence from this attempt. Run ${phase === "development" ? "check" : "verify"} again.`,
-				);
-		}
-		return required(first.sourceHash);
+		const suite = inspectSuite(task, phase);
+		if (!suite.passed)
+			throw new Error(
+				`Check ${suite.checkId} needs passing runner-verified ${phase} evidence from this attempt. Run ${phase === "development" ? "check" : "verify"} again.`,
+			);
+		return suite.sourceHash;
 	}
 
 	runChecks(id: string) {

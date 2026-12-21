@@ -1,3 +1,5 @@
+import type { TaskState } from "../checks/schema.js";
+import { verificationStep } from "../checks/suite.js";
 import type { Claim } from "../claims/schema.js";
 import { executionIssues } from "../context/execution.js";
 import { contentHash } from "../ledger/hasher.js";
@@ -29,11 +31,12 @@ export function renderTaskPrompt(
 	task: WorkTask,
 	claims: Claim[],
 	dependencies: WorkTask[],
-	state: string,
+	state: TaskState,
 	contextHash: string,
 	options: PromptOptions,
 	dispatchId?: string,
 	profile?: Profile,
+	ledgerHead = "HEAD",
 ): CompiledPrompt {
 	const modes: Record<string, PromptKind> = {
 		failed: "repair",
@@ -56,7 +59,9 @@ export function renderTaskPrompt(
 		`Current state: ${state}`,
 		`App workspace: ${options.workspace ?? "Use the app workspace selected by the caller."}`,
 		"Run acceptance commands from the app workspace root. File paths below are relative to that root.",
-		`Before editing, reload current state with ${cli} status and ${cli} prompt ${task.id}.`,
+		kind === "verification"
+			? `Read ${cli} status before inspecting. Preserve source files, tests and task definitions.`
+			: `Before editing, reload current state with ${cli} status and ${cli} prompt ${task.id}.`,
 		"Compare the task revision and context fingerprint with this handoff before proceeding.",
 		...missing,
 		...(profile
@@ -151,6 +156,32 @@ export function renderTaskPrompt(
 		lines.push(
 			"This task is recorded complete. Review its checks and recorded evidence. A new recorded attempt requires a reviewed task revision.",
 		);
+	} else if (kind === "verification") {
+		const step = verificationStep(task, state);
+		if (step.action === "return-to-builder") {
+			lines.push(
+				"Return this task to the builder. The current attempt needs a full passing development suite before verification. Report the specific missing or failed checks. Leave edits and retries to the builder.",
+			);
+		} else {
+			lines.push(
+				"Inspect each claim against the implementation and an assertion, including a meaningful failure case. Return any defect to the builder before completion.",
+			);
+			if (step.action === "inspect-and-verify")
+				lines.push(
+					`After inspection, run ${cli} verify ${task.id} --head ${ledgerHead}. A stale head requires a fresh inspection. Changed files require new development checks.`,
+				);
+			else
+				lines.push(
+					"Verification already passed on this attempt. Reinspect the recorded source and results before resuming completion. Return changed work to the builder.",
+				);
+			lines.push(
+				`Only after inspection and verification pass, run ${cli} done ${task.id}.`,
+				`After completion, refresh existing docs/plan with ${cli} export --output . if present and run ${cli} validate.`,
+			);
+		}
+		lines.push(
+			"Report inspected paths, check IDs, source digest and unresolved findings to the coordinator.",
+		);
 	} else {
 		if (dispatchId)
 			lines.push(
@@ -159,11 +190,7 @@ export function renderTaskPrompt(
 		else if (state === "ready" || state === "failed")
 			lines.push(`Begin a fresh attempt with ${cli} start ${task.id}.`);
 		else lines.push("Continue the current attempt.");
-		if (kind === "verification")
-			lines.push(
-				"Inspect the implementation against the approved behavior and check that the tests enforce it. Report gaps with the affected claim or interface.",
-			);
-		else if (kind === "repair")
+		if (kind === "repair")
 			lines.push(
 				"Diagnose the recorded failure and repair its cause within the approved scope. Preserve the intended acceptance behavior.",
 			);
@@ -175,11 +202,9 @@ export function renderTaskPrompt(
 			lines.push(
 				"Inspect the repository context, implement the outcome, and create tests that assert the required behavior.",
 			);
-		if (kind !== "verification") {
-			lines.push(
-				`Run ${cli} check ${task.id} for development evidence. Repair failures in a fresh attempt. Rerun checks after source changes.`,
-			);
-		}
+		lines.push(
+			`Run ${cli} check ${task.id} for development evidence. Repair failures in a fresh attempt. Rerun checks after source changes.`,
+		);
 		if (options.completion === "verifier") {
 			lines.push(
 				"Stop editing and return the task and current attempt to the independent verifier for acceptance and completion.",
@@ -191,12 +216,13 @@ export function renderTaskPrompt(
 			);
 		}
 	}
-	lines.push(
-		"If scope or design must change, submit a proposal and review the affected task before continuing.",
-		"Report changed files, actual check results, and unresolved blockers. Leave the ledger and generated plan documents to Jarvistark.",
-		`If the app workspace already contains docs/plan, run ${cli} export --output . from the app workspace root after journal changes and before validation.`,
-		`Finish with ${cli} validate and ${cli} next.`,
-	);
+	if (kind !== "verification" && state !== "done")
+		lines.push(
+			"If scope or design must change, submit a proposal and review the affected task before continuing.",
+			"Report changed files, actual check results, and unresolved blockers. Leave the ledger and generated plan documents to Jarvistark.",
+			`If the app workspace already contains docs/plan, run ${cli} export --output . from the app workspace root after journal changes and before validation.`,
+			`Finish with ${cli} validate and ${cli} next.`,
+		);
 	return finishPrompt(
 		{ schemaVersion: 1, kind, taskId: task.id, taskRevision: task.revision, contextHash, missing },
 		lines,

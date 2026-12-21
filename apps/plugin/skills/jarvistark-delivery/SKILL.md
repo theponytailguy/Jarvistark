@@ -13,3 +13,9 @@ Use the builder role for delivery and the verifier role for target checks. Resol
 4. **Return an operational handoff.** Give the coordinator the target, preview or deployment address, task revision, context fingerprint, attempt ID, changed configuration names, real check results and startup or redeployment instructions. Identify a running preview process and its lifetime. The verifier records task completion after target behavior passes.
 
 When the host lacks deployment tools, credentials or a required runtime capability, return the concrete prerequisite and completed preparation. A local build result supports the checks it actually ran. Target acceptance requires evidence from that target.
+
+## Check the actual target
+
+Identify the approved environment, artifact version or digest, configuration names, migration compatibility and previous known-good revision. Keep credentials and secret-bearing URLs out of the journal. Check a meaningful operation at the intended endpoint and verify the version it serves. Require a separate, repeatable check for verification. Keep deployment commands out of acceptance checks because they run twice.
+
+Example — A preview responds successfully but serves the previous revision. Compare its version marker with the built artifact and exercise a disposable create/read flow if authorized. Report the mismatch, rollback trigger and recovery path. Confirm whether data changes are reversible before recommending rollback. Perform only actions authorized for that target.

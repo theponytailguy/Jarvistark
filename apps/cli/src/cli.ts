@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { JarvistarkGate, PromptKind, createAgentHandoff, getAgentCatalog } from "@jarvistark/core";
+import { JarvistarkGate, PromptKind, createAgentHandoff } from "@jarvistark/core";
+import { catalog } from "./catalog.js";
 import { prepareReview, recordHostDecision } from "./decisions.js";
 import { exportPlanDocuments, validatePlanDocuments } from "./documents.js";
 import { installIntegration } from "./install.js";
@@ -18,9 +19,12 @@ export interface CliIO {
 const help = `Jarvistark — approved intent to verified implementation
 Usage: jarvistark [--workspace DIR] COMMAND [arguments]
   install cursor|codex|generic   Install project skills, agents and bundled runtime
-  agents                        Show agent roles and their workflow skills
+  agents [QUERY]                List or search roles, use cases and outputs
+  skills [QUERY]                List or search workflows, owners and examples
+                                Both support --format json|text before init
   handoff [TASK_ID] --agent ROLE Produce current context for a cataloged agent
                                 --brief FILE supplies a focused assignment
+                                --skill NAME selects a planning skill for the planner
                                 --mode delivery prepares builder delivery work
   init IDEA_FILE [--profile JSON_FILE] Record immutable input and optional profile
   scope JSON_FILE --by NAME      Review explicit profile capability answers
@@ -78,6 +82,7 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 	const profilePath = option("--profile");
 	const output = option("--output");
 	const agentRole = option("--agent");
+	const skill = option("--skill");
 	const briefPath = option("--brief");
 	const head = option("--head");
 	const buildIndex = args.indexOf("--build");
@@ -93,10 +98,11 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 	if (mode && !["prompt", "handoff"].includes(command))
 		throw new Error("--mode applies to prompt or handoff");
 	if (agentRole && command !== "handoff") throw new Error("--agent applies to handoff");
+	if (skill && command !== "handoff") throw new Error("--skill applies to planner handoffs");
 	if (briefPath && command !== "handoff") throw new Error("--brief applies to handoff");
 	if (head && command !== "verify") throw new Error("--head applies to verify");
-	if (format && !["prompt", "review"].includes(command))
-		throw new Error("--format applies to prompt or review");
+	if (format && !["prompt", "review", "agents", "skills"].includes(command))
+		throw new Error("--format applies to prompt, review, agents or skills");
 	if (format && !["text", "json"].includes(format)) throw new Error("Use --format text or json");
 	if (profilePath && command !== "init") throw new Error("--profile applies to init");
 	if (output && command !== "export") throw new Error("--output applies to export");
@@ -104,9 +110,9 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 		if (rest.length !== count) throw new Error(`${command} expects ${count} argument(s)`);
 	};
 	const json = async (path: string) => JSON.parse(await readFile(resolve(path), "utf8"));
-	if (command === "agents") {
-		arity(0);
-		io.write({ schemaVersion: 1, agents: getAgentCatalog() });
+	if (command === "agents" || command === "skills") {
+		if (rest.length > 1) throw new Error(`${command} accepts at most one search term`);
+		io.write(catalog(command, rest[0], format));
 		return 0;
 	}
 	if (command === "install") {
@@ -145,6 +151,7 @@ export async function runCli(rawArgs: string[], io: CliIO): Promise<number> {
 			io.write(
 				createAgentHandoff(gate, agentRole, rest[0], {
 					...host,
+					skill,
 					kind: mode ? PromptKind.parse(mode) : undefined,
 					brief: briefPath ? await readFile(resolve(briefPath), "utf8") : undefined,
 				}),

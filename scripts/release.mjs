@@ -27,8 +27,15 @@ const cli = (dir, ...args) =>
 
 async function inspect(plugin) {
 	const { agents } = cli(plugin, "agents");
+	const catalog = cli(plugin, "skills").skills;
 	const roles = agents.map((a) => a.name).sort();
 	const skills = [...new Set(["jarvistark", ...agents.flatMap((a) => a.skills)])].sort();
+	assert.deepEqual(catalog.map((skill) => skill.name).sort(), skills);
+	for (const skill of catalog) {
+		assert.ok(skill.roles.length && skill.useCase && skill.method && skill.output, skill.name);
+	}
+	for (const agent of agents)
+		assert.ok(agent.useCase && agent.skills.includes(agent.primarySkill), agent.name);
 	assert.equal(new Set(roles).size, 7);
 	assert.equal(skills.length, 12);
 	assert.deepEqual(

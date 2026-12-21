@@ -1,4 +1,4 @@
 interface:
-  display_name: "Jarvistark Planning"
-  short_description: "Plan apps with Jarvistark reviews"
+  display_name: "Jarvistark Coordinator"
+  short_description: "Coordinate planning, builds and verification"
   default_prompt: "Use $jarvistark:jarvistark to turn my app idea into claims and tasks for review."
