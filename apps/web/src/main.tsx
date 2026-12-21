@@ -1,21 +1,21 @@
-import React, { Suspense, lazy } from "react";
-import ReactDOM from "react-dom/client";
-import { Landing } from "./Landing.js";
+import { StrictMode } from "react";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { route } from "./routes.js";
+import { base } from "./site.js";
 import "./index.css";
 
-const Planner = lazy(() => import("./App.js").then(({ App }) => ({ default: App })));
-const showPlanner = new URLSearchParams(window.location.search).get("view") === "planner";
-const rootElement = document.getElementById("root");
-if (!rootElement) throw new Error("Failed to find root element");
-
-ReactDOM.createRoot(rootElement).render(
-	<React.StrictMode>
-		{showPlanner ? (
-			<Suspense fallback={<p>Loading planner…</p>}>
-				<Planner />
-			</Suspense>
-		) : (
-			<Landing />
-		)}
-	</React.StrictMode>,
-);
+async function mount() {
+	const root = document.getElementById("root");
+	if (!root) throw new Error("Missing root");
+	// Keep links shared before the standalone demo route was introduced.
+	if (new URLSearchParams(window.location.search).get("view") === "planner") {
+		window.location.replace(`${base}demo/`);
+		return;
+	}
+	const path =
+		root.dataset.route ?? location.pathname.slice(base.length).replace(/index\.html$/, "");
+	const content = <StrictMode>{await route(path)}</StrictMode>;
+	if (root.hasChildNodes()) hydrateRoot(root, content);
+	else createRoot(root).render(content);
+}
+void mount();

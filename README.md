@@ -1,123 +1,134 @@
-# Jarvistark
+[![JarviStark — Plan the build. Verify the code. Spec-driven development for Codex, Claude Code and Cursor.](apps/web/public/preview.jpg)](https://theponytailguy.github.io/Jarvistark/)
 
-Jarvistark is an extension for coding agents. Install it in Claude Code, Cursor, Codex or a compatible Agent Skills host, then describe your app idea in that agent's conversation. Jarvistark guides the interview, keeps a reviewed specification, breaks the work into tasks and records the checks run during implementation.
+# JarviStark · Spec-driven development for AI coding agents
 
-The host agent provides the model and coding tools. Jarvistark provides portable skills and a local deterministic engine. Project history lives in `.jarvistark/ledger/events.ndjson` so work can resume across sessions and supported hosts.
+[![CI](https://github.com/theponytailguy/Jarvistark/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/theponytailguy/Jarvistark/actions/workflows/ci.yml)
+[![GitHub release](https://img.shields.io/github/v/release/theponytailguy/Jarvistark?color=b694f2)](https://github.com/theponytailguy/Jarvistark/releases/latest)
+[![Node.js 22 or later](https://img.shields.io/badge/Node.js-22%2B-c6f195)](#install-jarvistark)
+[![Apache License 2.0](https://img.shields.io/badge/license-Apache%202.0-b694f2)](LICENSE)
 
-## Download v0.5.0
+**[Try the browser demo](https://theponytailguy.github.io/Jarvistark/demo/)** · **[Install JarviStark](#install-jarvistark)** · [Explore 7 agents and 12 skills](https://theponytailguy.github.io/Jarvistark/agents/) · [Read the docs](docs/guided-workflow.md)
 
-Choose one package and extract it with hidden directories intact. Node.js 22 or newer is required.
+JarviStark turns an app idea into **requirements you can review, tasks your coding agent can implement, and tests you can rerun**. It works inside **Codex, Claude Code and Cursor**. Your host supplies the model and tools. JarviStark keeps decisions, task attempts and test results in a local project journal so another session can pick up where you left off.
 
-| Host | Download | Extracted directory |
+## Try it with one request
+
+> Build a seed library for volunteers. Keep inventory after a restart. Never let a withdrawal take the stock below zero. Show me the plan before editing files.
+
+| What happens | What you can inspect |
+| --- | --- |
+| The planner clarifies the rules. | Who can change stock? What happens when a request exceeds the balance? |
+| You review the task. | Persist inventory and attach a test for a rejected withdrawal. |
+| The builder implements the change. | The files changed, the exact check command and the result of that attempt. |
+| The verifier examines the test. | Start with two packets, request three, then reopen the store. The balance must still be two. |
+
+A test that only checks for an exception can miss a corrupted save. [Walk through the verification example](https://theponytailguy.github.io/Jarvistark/guides/verify-ai-code/) or [inspect the actual test](fixtures/community-seed-library/inventory.test.mjs).
+
+The [browser demo](https://theponytailguy.github.io/Jarvistark/demo/) lets you explore planning with local rules and sample projects. No account or plugin is required. Use the installed integration for AI-assisted coding and real command execution.
+
+## Install JarviStark
+
+Use **Node.js 22 or newer**. Choose one [v0.5.0 release](https://github.com/theponytailguy/Jarvistark/releases/tag/v0.5.0) package and extract it with hidden files intact. Run the commands below from the folder containing the extracted directory.
+
+| Coding tool | Download | Setup guide |
 | --- | --- | --- |
-| Codex | [Codex marketplace](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-codex-0.5.0.tar.gz) | `jarvistark-codex` |
-| Claude Code | [Claude Code marketplace](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-claude-0.5.0.tar.gz) | `jarvistark-claude` |
-| Cursor and compatible hosts | [Portable runtime](https://github.com/theponytailguy/Jarvistark/raw/refs/heads/main/releases/jarvistark-portable-0.5.0.tar.gz) | `jarvistark` |
+| Codex | [Codex plugin marketplace](https://github.com/theponytailguy/Jarvistark/releases/download/v0.5.0/jarvistark-codex-0.5.0.tar.gz) | [Install in Codex](https://theponytailguy.github.io/Jarvistark/install/codex/) |
+| Claude Code | [Claude Code plugin marketplace](https://github.com/theponytailguy/Jarvistark/releases/download/v0.5.0/jarvistark-claude-0.5.0.tar.gz) | [Install in Claude Code](https://theponytailguy.github.io/Jarvistark/install/claude-code/) |
+| Cursor and compatible hosts | [Portable runtime](https://github.com/theponytailguy/Jarvistark/releases/download/v0.5.0/jarvistark-portable-0.5.0.tar.gz) | [Install in Cursor](https://theponytailguy.github.io/Jarvistark/install/cursor/) |
 
-Keep the extracted directory in a stable location. Use its absolute path in place of the corresponding `dist` folder in the [installation guide](apps/plugin/README.md). See the [checksums](releases/SHA256SUMS-0.5.0.txt) and [upgrade notes](releases/v0.5.0.md).
+[SHA-256 checksums](releases/SHA256SUMS-0.5.0.txt) · [Upgrade notes](releases/v0.5.0.md) · [Other Agent Skills hosts](apps/plugin/README.md)
 
-The builder runs `check TASK_ID`. After inspection the verifier runs `verify TASK_ID --head HEAD` using the inspected packet’s `ledgerHead`, followed by `done TASK_ID`. Both runs must pass against the same workspace files. The host provides separate workers where supported. Review commands and scripts before approval. They run with your operating system permissions.
+### Codex
+
+```sh
+codex plugin marketplace add ./jarvistark-codex
+codex plugin add jarvistark@jarvistark-local
+```
+
+Open your app in a new Codex session. Choose JarviStark in the skill picker or paste this into chat.
+
+```text
+$jarvistark:jarvistark Plan a seed library and show me the acceptance tests before coding.
+```
+
+### Claude Code
+
+```sh
+claude plugin marketplace add ./jarvistark-claude
+claude plugin install jarvistark@jarvistark-local
+```
+
+Start a new session in your app and use `/jarvistark:jarvistark`. Use Claude Code 2.1.295 or newer for the review permission hook. Keep `record-review` outside automatic allow rules.
+
+### Cursor
+
+Replace the example path with your app directory.
+
+```sh
+node ./jarvistark/bin/jarvistark.mjs --workspace "/path/to/your/app" install cursor
+```
+
+Reload the project and use `/jarvistark` or ask Cursor to use JarviStark. This installs the project skills, agent definitions, a Cursor rule and a local runtime under `.jarvistark-tools/`.
+
+<details>
+<summary>Native Codex roles, compatible hosts and upgrades</summary>
+
+The portable installer also supports `install codex` for native project roles under `.codex/agents/` and skills under `.agents/skills/`. Choose `install generic` for compatible Agent Skills hosts. The installer accepts identical retries and refuses to overwrite divergent files. Keep the extracted marketplace in a stable directory. Preserve your app’s `.jarvistark` journal and any local integration edits when upgrading.
+
+[Full installation guide](apps/plugin/README.md)
+
+</details>
 
 ## Agents and skills
 
-The main conversation coordinates [seven agents and twelve skills](docs/agents-and-skills.md). The guide maps each role and skill to a practical use case and its expected output. Search before project setup with `agents retry --format text` or `skills verification --format text`.
+Your main conversation coordinates the work. An agent owns an assignment. A skill describes the procedure, checks and expected result.
 
-| Agent | Responsibilities |
+| Agent | When to use it |
 | --- | --- |
-| `jarvistark-planner` | Requirements, environment, architecture, tasks and prompt preparation |
-| `jarvistark-builder` | Approved implementation, repair, setup and requested delivery |
-| `jarvistark-verifier` | Independent inspection, acceptance checks and verified completion |
-| `jarvistark-prompt-enhancer` | Clarify prompts, preserve intent and define verifiable outcomes |
-| `jarvistark-architect` | Design boundaries, data contracts, interfaces and recovery |
-| `jarvistark-logic-improver` | Reproduce and correct approved algorithm and business-rule defects |
-| `jarvistark-reasoner` | Evaluate evidence, conflicting constraints and competing explanations |
+| [Planner](apps/plugin/agents/jarvistark-planner.md) | Turn an idea into requirements, dependencies and testable tasks. |
+| [Builder](apps/plugin/agents/jarvistark-builder.md) | Implement, resume or repair an approved task. |
+| [Verifier](apps/plugin/agents/jarvistark-verifier.md) | Inspect the code and assertions, rerun checks and report gaps. |
+| [Prompt enhancer](apps/plugin/agents/jarvistark-prompt-enhancer.md) | Clarify ambiguous instructions while preserving constraints and exclusions. |
+| [Architect](apps/plugin/agents/jarvistark-architect.md) | Design interfaces, data ownership and recovery after failures. |
+| [Logic improver](apps/plugin/agents/jarvistark-logic-improver.md) | Reproduce and correct a business rule, retry bug or measured bottleneck. |
+| [Reasoner](apps/plugin/agents/jarvistark-reasoner.md) | Test competing explanations before choosing a fix. |
 
-The entry skill routes work through eleven workflow skills covering intake, environment, architecture, task planning, prompt compilation, prompt enhancement, logic improvement, reasoning, implementation, verification and delivery. Specialists return concrete artifacts, evidence and unresolved decisions. Source-writing workers return before the verifier inspects and reruns checks. Task attempts and runner evidence remain in the same journal. See the [coordination protocol](apps/plugin/skills/jarvistark/references/coordination.md).
+[Search the catalog](https://theponytailguy.github.io/Jarvistark/agents/) or read [all twelve skills with examples](docs/agents-and-skills.md). From the extracted portable folder, try these commands before initializing a project.
 
-The [specialist evaluation record](docs/specialist-evaluation.md) describes tested behavior, reusable cases and current limits. Agent capability depends on the host's model and available tools.
+```sh
+node bin/jarvistark.mjs agents retry --format text
+node bin/jarvistark.mjs skills verification --format text
+```
 
-## Build the integrations
+## How verification works
 
-Requires Node.js 22 or later and the pinned pnpm version.
+1. Review the requirements, design, tasks and commands in your coding host, terminal or local browser.
+2. The builder runs `check TASK_ID`. JarviStark records the commands, output and source digest.
+3. After inspecting the implementation and tests, the verifier runs `verify TASK_ID --head HEAD` using the exact `ledgerHead` from the inspected handoff.
+4. The runner requires passing checks against the same files before `done TASK_ID`. If source files change, run fresh checks. Failed work returns for repair.
+
+Review commands and scripts before approval. They run with your operating system permissions. Tests cover the behaviors they assert. Independent worker sessions depend on your host. [Verification design and limits](docs/architecture.md#trust-and-verification) · [Specialist evaluations](docs/specialist-evaluation.md)
+
+## Frequently asked questions
+
+**Can I resume a project in another session?** Yes. Keep `.jarvistark/ledger/events.ndjson` with the app and ask the agent to reload status. Regenerate saved handoffs before resuming. Change approved requirements through proposals.
+
+**Where does my data go?** JarviStark stores its journal locally. Your coding host controls model access and what it sends to its provider. The public demo saves sample work in browser storage. Use sample data there.
+
+**Is JarviStark free?** The project is open source under the [Apache 2.0 license](LICENSE). Your coding host’s subscription or API charges can still apply.
+
+## Build and contribute
 
 ```sh
 corepack pnpm install --frozen-lockfile
 corepack pnpm build
-```
-
-The build creates three self-contained distributions.
-
-| Distribution | Use |
-| --- | --- |
-| `dist/jarvistark-claude` | Claude Code plugin marketplace |
-| `dist/jarvistark-codex` | Codex plugin marketplace |
-| `dist/jarvistark` | Portable runtime and project installer |
-
-## Claude Code
-
-Register the built marketplace and install the plugin.
-
-```sh
-claude plugin marketplace add "/absolute/path/to/Jarvistark/dist/jarvistark-claude"
-claude plugin install jarvistark@jarvistark-local
-```
-
-Start a session in your app repository and invoke the entry skill.
-
-```text
-/jarvistark:jarvistark Help me build a community seed library.
-```
-
-For local development, `claude --plugin-dir "/absolute/path/to/Jarvistark/dist/jarvistark"` loads the portable bundle directly. The plugin includes a permission hook that asks before recording a host-attested review decision. Its hook configuration requires Claude Code 2.1.295 or later.
-
-## Cursor
-
-Install project skills, the rule and a self-contained runtime into the app repository.
-
-```sh
-node "/absolute/path/to/Jarvistark/dist/jarvistark/bin/jarvistark.mjs" --workspace "/absolute/path/to/app" install cursor
-```
-
-Open or reload that project in Cursor and invoke `/jarvistark`, or ask the agent to use Jarvistark. The installer adds `.cursor/skills/jarvistark*`, `.cursor/agents/jarvistark-*.md`, `.cursor/rules/jarvistark.mdc` and `.jarvistark-tools/`. Identical installs can be repeated. Conflicting local integration files require resolution before installation.
-
-## Codex and other coding agents
-
-```sh
-codex plugin marketplace add "/absolute/path/to/Jarvistark/dist/jarvistark-codex"
-codex plugin add jarvistark@jarvistark-local
-```
-
-Use `$jarvistark:jarvistark` in a new Codex session. The plugin contains portable role prompts for host delegation. To register project-scoped Codex agents and skills, use `install codex` with the portable engine. It writes `.codex/agents/*.toml` and `.agents/skills/`. For other hosts that discover project `.agents/skills`, use `install generic`.
-
-```sh
-node "/absolute/path/to/Jarvistark/dist/jarvistark/bin/jarvistark.mjs" --workspace "/absolute/path/to/app" install generic
-```
-
-Host discovery and approval controls vary. The [installation guide](apps/plugin/README.md) describes the files and review contract.
-
-## The workflow inside your agent
-
-1. Describe the idea and answer the interview questions in the conversation.
-2. Review proposed requirements and scope. The engine preserves your original input and records accepted claims.
-3. Review architecture and implementation tasks, including their acceptance commands.
-4. Ask the coordinator to build. It sends the next eligible task to a builder, then a fresh verifier inspects behavior and records acceptance evidence and completion.
-5. Resume, repair or revise the plan through the same skills and journal.
-
-Native chat review uses `review --format json` to pin the displayed content to its ledger head. After the person's explicit decision, the host runs `record-review decision.json` through its permission controls. These decisions are labeled `host-attested`. The engine verifies the head and proposal state. The host enforces human authorization. Interactive terminal and optional local browser review are also supported.
-
-Use `agents` and `skills` to inspect the catalog and `handoff TASK_ID --agent builder` or `--agent verifier` for a versioned worker packet. Planning handoffs use `handoff --agent planner`. The host provides worker lifecycle and permission controls. Hosts without worker support can run the skills sequentially and report the verification context used. See [the guided workflow](docs/guided-workflow.md), [executable plans](docs/executable-plans.md) and [architecture](docs/architecture.md).
-
-For focused analysis, use `handoff [TASK_ID] --agent prompt-enhancer`, `--agent architect` or `--agent reasoner`, with `--brief FILE` for the assignment. These specialists can inspect draft or blocked plans and preserve proposal states. Their packets report whole-plan readiness separately as `executionReady`. Use `handoff TASK_ID --agent logic-improver` for an approved code correction, followed by independent verification. Skills can also analyze supplied prompts, designs or code without initializing a project.
-
-## Development checks
-
-```sh
 corepack pnpm typecheck
 corepack pnpm lint
 corepack pnpm test:ci
-corepack pnpm release:check
 ```
 
-On Linux with GNU tar, `release:check` compares a fresh build with the current versioned archives, checks the catalogs and runs clean installs. To prepare a new version, bump both plugin manifests and run `corepack pnpm release:pack`. Keep previously released versions intact.
+The build produces `dist/jarvistark-codex`, `dist/jarvistark-claude` and `dist/jarvistark`. On Linux with GNU tar, `corepack pnpm release:check` compares fresh builds with the versioned packages and tests clean installations. For the website and demo, see the [GitHub Pages build instructions](apps/web/README.md).
 
-The default build packages the agent integrations. The browser prototype is an optional development fixture built with `corepack pnpm build:demo`. The [freelancer tracker](fixtures/freelancer-tracker) and [seed library](fixtures/community-seed-library) exercise the reviewed build loop. The [attendance fixture](fixtures/college-attendance) exercises the accounts-and-database scope boundary.
+- [Guided CLI workflow](docs/guided-workflow.md) · [Executable plans](docs/executable-plans.md) · [Agent coordination](apps/plugin/skills/jarvistark/references/coordination.md)
+- [Freelancer tracker](fixtures/freelancer-tracker) · [Community seed library](fixtures/community-seed-library) · [College attendance](fixtures/college-attendance)
+- [Report a reproducible issue](https://github.com/theponytailguy/Jarvistark/issues/new) with your host, JarviStark version, steps and expected result. Remove secrets and private project data first.

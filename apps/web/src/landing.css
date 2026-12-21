@@ -177,9 +177,9 @@
 	background: #514955;
 }
 .js-hero h1 {
-	font-size: clamp(54px, 5.7vw, 87px);
+	font-size: clamp(52px, 5.65vw, 86px);
 	font-weight: 610;
-	letter-spacing: -.068em;
+	letter-spacing: -.056em;
 	line-height: 1.045;
 	margin: 24px 0 20px;
 }
@@ -227,7 +227,7 @@
 	width: 110%;
 	margin-left: -4%;
 	height: clamp(335px, 29vw, 446px);
-	isolation: isolate;
+	mix-blend-mode: screen;
 	pointer-events: none;
 }
 .js-art img {
@@ -237,7 +237,7 @@
 	height: 110%;
 	object-fit: contain;
 	mix-blend-mode: screen;
-	mask-image: radial-gradient(ellipse 65% 63% at 52% 48%, #000 60%, transparent 97%);
+	mask-image: radial-gradient(ellipse 53% 53% at 52% 48%, #000 72%, transparent 100%);
 }
 .js-orbit {
 	position: absolute;
@@ -636,7 +636,7 @@
 		padding: 32px 0 20px;
 	}
 	.js-hero h1 {
-		font-size: clamp(47px, 11.6vw, 70px);
+		font-size: clamp(36px, 11.3vw, 69px);
 		margin: 20px 0 14px;
 	}
 	.js-buttons {
@@ -689,5 +689,410 @@
 	}
 	.js-code pre {
 		font-size: 11px;
+	}
+}
+
+/* The same typography and focus treatment carry through to the static guides. */
+.js-page {
+	overflow: clip;
+}
+.js-page [hidden] {
+	display: none;
+}
+.js-page p,
+.js-page code,
+.js-page pre {
+	overflow-wrap: anywhere;
+}
+.js-code pre {
+	min-width: 0;
+}
+.js-code button {
+	min-width: 28px;
+	min-height: 28px;
+}
+.js-nav a {
+	min-height: 28px;
+}
+.js-page .js-tabs button:focus-visible {
+	outline-offset: -1px;
+}
+.js-page .js-guide-links {
+	display: flex;
+	flex-direction: column;
+	align-items: start;
+	gap: 10px;
+	margin-top: 22px;
+}
+.js-guide-links .js-text-link {
+	margin-top: 0;
+}
+.js-guide-list {
+	padding-block: 66px;
+}
+.js-examples {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: clamp(20px, 4vw, 64px);
+}
+.js-examples a {
+	padding: 20px 0;
+	border-top: 1px solid #3f3944;
+}
+.js-examples a:hover {
+	border-color: var(--violet);
+}
+.js-examples strong {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font-size: 19px;
+	font-weight: 600;
+	letter-spacing: -.03em;
+}
+.js-examples svg {
+	color: var(--violet);
+}
+.js-examples p,
+.js-faq p {
+	color: #bcb6c7;
+	font-size: 15px;
+	line-height: 1.7;
+	margin-top: 8px;
+}
+.js-faq {
+	display: grid;
+	grid-template-columns: .86fr 1.14fr;
+	gap: 34px;
+	padding: 62px 0 78px;
+	border-block: 1px solid var(--line);
+}
+.js-page summary {
+	cursor: pointer;
+	list-style: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	font-weight: 550;
+}
+.js-page summary::-webkit-details-marker {
+	display: none;
+}
+.js-page summary:after {
+	content: "+";
+	font: 22px var(--mono);
+	color: var(--violet);
+}
+.js-page details[open] summary:after {
+	content: "−";
+}
+.js-page summary:hover {
+	color: var(--violet);
+}
+.js-page summary:focus-visible {
+	outline: 2px solid var(--lime);
+	outline-offset: 3px;
+}
+.js-faq details {
+	border-bottom: 1px solid var(--line);
+	padding: 18px 0;
+}
+.js-faq details:first-child {
+	padding-top: 4px;
+}
+.js-faq details:last-child {
+	border: 0;
+}
+.js-guide {
+	padding: 60px 0 82px;
+	border-bottom: 1px solid var(--line);
+}
+.js-guide h1 {
+	font-weight: 630;
+	font-size: clamp(40px, 5vw, 76px);
+	line-height: 1.07;
+	letter-spacing: -.058em;
+	max-width: 920px;
+	margin: 22px 0 32px;
+	text-wrap: balance;
+}
+.js-guide h1 span {
+	color: var(--violet);
+}
+.js-guide article {
+	max-width: 770px;
+}
+.js-guide h2 {
+	font-size: clamp(24px, 2.5vw, 34px);
+	font-weight: 580;
+	letter-spacing: -.04em;
+	margin: 40px 0 12px;
+}
+.js-guide p,
+.js-guide li {
+	color: #c9c5d0;
+	line-height: 1.75;
+	font-size: 16px;
+	margin-block: 12px;
+}
+.js-guide .js-lede {
+	max-width: 735px;
+	font-size: clamp(17px, 1.5vw, 21px);
+	color: #d4d0d9;
+	line-height: 1.6;
+}
+.js-guide p a,
+.js-faq p a {
+	color: var(--violet);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.js-guide code,
+.js-setup code {
+	font: .93em / 1.7 var(--mono);
+	color: #e2ccff;
+}
+.js-guide .js-code {
+	background: #1b191f;
+	border: 1px solid #40374d;
+	border-radius: 8px;
+	padding: 16px 18px;
+	margin-block: 16px;
+}
+.js-guide pre code {
+	font-size: 14px;
+}
+.js-guide .js-buttons {
+	margin-top: 18px;
+	flex-wrap: wrap;
+	gap: 22px;
+}
+.js-guide .js-buttons .js-text-link {
+	margin: 0;
+}
+.js-hosts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 22px;
+	border-bottom: 1px solid var(--line);
+	font-size: 14px;
+}
+.js-hosts a {
+	color: #bbb5c7;
+	padding: 10px 0;
+}
+.js-hosts a[aria-current] {
+	border-bottom: 2px solid var(--violet);
+	color: var(--violet);
+}
+.js-more {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 28px;
+	margin-top: 34px;
+}
+.js-more a {
+	font: 14px / 1.5 var(--mono);
+	color: var(--violet);
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	overflow-wrap: anywhere;
+}
+.js-more a:hover,
+.js-guide .js-text-link:hover,
+.js-page .js-text-link:hover {
+	text-decoration: underline;
+}
+.js-search {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	background: #18161b;
+	color: var(--violet);
+	border: 1px solid #4a4252;
+	padding: 13px 17px;
+	max-width: 690px;
+	border-radius: 8px;
+	margin: 24px 0 12px;
+}
+.js-search:focus-within {
+	outline: 2px solid var(--violet);
+}
+.js-search input {
+	background: none;
+	border: 0;
+	color: white;
+	outline: none;
+	flex: 1;
+	min-width: 0;
+}
+.js-catalog output,
+.js-reset {
+	color: #c7bfd0;
+	font: 13px var(--mono);
+}
+.js-catalog .js-reset {
+	color: var(--violet);
+	margin-left: 20px;
+	text-decoration: underline;
+}
+.js-catalog article {
+	display: grid;
+	grid-template-columns: minmax(215px, .76fr) 1.24fr;
+	gap: 12px 36px;
+	max-width: none;
+	border-top: 1px solid var(--line);
+	padding: 26px 0;
+	scroll-margin-top: 20px;
+}
+.js-catalog article:target {
+	border-top-color: var(--lime);
+}
+.js-catalog article:target h3 {
+	color: var(--lime);
+}
+.js-catalog article h3 {
+	color: var(--violet);
+	font: clamp(14px, 1.4vw, 19px) / 1.5 var(--mono);
+	overflow-wrap: anywhere;
+}
+.js-catalog article p:first-child {
+	margin-top: 0;
+	color: #efedf4;
+}
+.js-catalog article strong {
+	color: #ded2f1;
+	margin-right: 6px;
+	font-weight: 600;
+}
+.js-catalog article li {
+	list-style: disc;
+	margin: 4px 0 4px 22px;
+}
+.js-catalog article details {
+	border-left: 1px solid #564661;
+	padding-left: 15px;
+	font-size: 14px;
+}
+.js-catalog .js-more {
+	margin-top: 12px;
+	gap: 6px 22px;
+}
+.js-catalog .js-primary {
+	margin-top: 36px;
+}
+@media (min-width: 671px) and (max-width: 900px) {
+	.js-nav-row {
+		gap: 20px;
+	}
+	.js-links {
+		gap: 16px;
+	}
+	.js-brand {
+		font-size: 20px;
+	}
+	.js-github {
+		padding: 8px;
+	}
+	.js-github svg:last-child {
+		display: none;
+	}
+	.js-hero-inner {
+		grid-template-columns: 55% 45%;
+	}
+	.js-buttons {
+		flex-wrap: wrap;
+	}
+	.js-facts span {
+		font-size: 10px;
+		gap: 5px;
+	}
+}
+@media (max-width: 670px) {
+	.js-nav-row {
+		gap: 8px;
+	}
+	.js-links.open {
+		gap: 10px 18px;
+		flex-wrap: wrap;
+		justify-content: flex-start;
+	}
+	.js-hero .js-buttons {
+		flex-wrap: wrap;
+	}
+	.js-facts .js-wrap {
+		grid-template-columns: 1fr auto;
+	}
+	.js-facts span {
+		font-size: clamp(9px, 2.6vw, 12px);
+		gap: 6px;
+	}
+	.js-guide-list,
+	.js-faq,
+	.js-guide {
+		padding-block: 40px;
+	}
+	.js-guide h1 {
+		font-size: clamp(33px, 9vw, 50px);
+		margin: 14px 0 25px;
+	}
+	.js-guide p,
+	.js-guide li {
+		font-size: 15px;
+	}
+	.js-guide .js-code {
+		padding: 12px;
+	}
+	.js-guide pre code {
+		font-size: 12px;
+	}
+	.js-catalog article,
+	.js-examples,
+	.js-faq {
+		grid-template-columns: 1fr;
+		gap: 12px;
+	}
+	.js-faq h2 {
+		margin-bottom: 15px;
+	}
+	.js-examples a {
+		padding: 16px 0 10px;
+	}
+	.js-install-inner,
+	.js-flow-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.js-tabs {
+		gap: 16px;
+		padding-inline: 12px;
+	}
+}
+@media (max-width: 375px) {
+	.js-brand {
+		font-size: 18px;
+		gap: 6px;
+	}
+	.js-github {
+		padding: 6px;
+	}
+	.js-github svg:last-child,
+	.js-hero .js-primary svg:last-child {
+		display: none;
+	}
+	.js-hero .js-primary,
+	.js-hero .js-secondary {
+		padding: 11px 9px;
+		gap: 6px;
+	}
+	.js-tabs {
+		gap: 12px;
+	}
+	.js-tabs button {
+		font-size: 12px;
+	}
+	.js-facts span {
+		gap: 4px;
 	}
 }
