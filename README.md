@@ -1,6 +1,6 @@
 [![JarviStark — Plan the build. Verify the code. Spec-driven development for Codex, Claude Code and Cursor.](apps/web/public/preview.jpg)](https://theponytailguy.github.io/Jarvistark/)
 
-# JarviStark · Spec-driven development for AI coding agents
+# JarviStark · Spec-driven development for Codex, Claude Code and Cursor
 
 [![CI](https://github.com/theponytailguy/Jarvistark/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/theponytailguy/Jarvistark/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/theponytailguy/Jarvistark?color=b694f2)](https://github.com/theponytailguy/Jarvistark/releases/latest)
@@ -9,7 +9,15 @@
 
 **[Try the browser demo](https://theponytailguy.github.io/Jarvistark/demo/)** · **[Install JarviStark](#install-jarvistark)** · [Explore 7 agents and 12 skills](https://theponytailguy.github.io/Jarvistark/agents/) · [Read the docs](docs/guided-workflow.md)
 
-JarviStark turns an app idea into **requirements you can review, tasks your coding agent can implement, and tests you can rerun**. It works inside **Codex, Claude Code and Cursor**. Your host supplies the model and tools. JarviStark keeps decisions, task attempts and test results in a local project journal so another session can pick up where you left off.
+JarviStark helps you **review a coding agent’s plan before it edits files and check what passed afterward**. Start with a feature request, agree on acceptance tests, then follow each change from task to test result. The local project journal lets you resume work in a new session.
+
+Use the **Codex plugin**, **Claude Code plugin** or **Cursor project integration** with your existing coding assistant. Your host supplies the model and tools.
+
+| I want to… | Start here |
+| --- | --- |
+| See a plan without installing a plugin | [Open the browser planner](https://theponytailguy.github.io/Jarvistark/demo/) and try a sample project. |
+| Add JarviStark to my coding tool | Follow the [Codex](#codex), [Claude Code](#claude-code) or [Cursor](#cursor) setup instructions. |
+| Check whether an AI-generated fix actually works | [Inspect a failing case](https://theponytailguy.github.io/Jarvistark/guides/verify-ai-code/) and compare it with the [test assertions](fixtures/community-seed-library/inventory.test.mjs). |
 
 ## Try it with one request
 
@@ -110,6 +118,8 @@ node bin/jarvistark.mjs skills verification --format text
 Review commands and scripts before approval. They run with your operating system permissions. Tests cover the behaviors they assert. Independent worker sessions depend on your host. [Verification design and limits](docs/architecture.md#trust-and-verification) · [Specialist evaluations](docs/specialist-evaluation.md)
 
 ## Frequently asked questions
+
+**What does spec-driven development look like in a real project?** Start with the [seed library request](fixtures/community-seed-library/idea.txt). Compare its [requirements](fixtures/community-seed-library/claims.json) with the [implementation task](fixtures/community-seed-library/inventory.task.json) and the [tests](fixtures/community-seed-library/inventory.test.mjs). The important detail is what happens to saved inventory after a rejected withdrawal.
 
 **Can I resume a project in another session?** Yes. Keep `.jarvistark/ledger/events.ndjson` with the app and ask the agent to reload status. Regenerate saved handoffs before resuming. Change approved requirements through proposals.
 
